@@ -298,7 +298,16 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                            'section': {'index': index + 1, 'total': len(sections), 'title': title,
                                        'focus': focus, 'minutes': minutes},
                            'section_instruction': instruction, 'previous_tail': previous_tail}
-                parts.append(await complete(payload, _segment_max_tokens(minutes, state['language'])))
+                try:
+                    parts.append(await complete(payload, _segment_max_tokens(minutes, state['language'])))
+                except Exception as error:
+                    # 分段失败不应拖垮整任务：瘦身 payload（证据截短、去掉前稿）再试一次。
+                    logger.warning('Podcast segment %d failed (%s), retrying with slim payload',
+                                   index + 1, type(error).__name__)
+                    slim = {**payload, 'previous_script': None,
+                            'sources': [{**s, 'excerpt': (s.get('excerpt') or '')[:1500]}
+                                        for s in payload.get('sources') or []]}
+                    parts.append(await complete(slim, _segment_max_tokens(minutes, state['language'])))
             content = '\n\n'.join(parts)
         state.setdefault('drafts', []).append({'iteration': iteration, 'content': normalize_citations(content.strip())})
         await save_checkpoint('drafted', state)

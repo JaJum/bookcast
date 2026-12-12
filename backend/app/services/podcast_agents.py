@@ -18,8 +18,8 @@ from app.services.search_client import SearchClient
 
 logger = logging.getLogger(__name__)
 MAX_DRAFTS = 3  # Initial draft plus at most two revisions.
-MAX_WRITER_SOURCES = 12
-WRITER_SOURCE_EXCERPT_CHARS = 6000
+MAX_WRITER_SOURCES = 10
+WRITER_SOURCE_EXCERPT_CHARS = 4000
 MAX_PREVIOUS_SCRIPT_CHARS = 12000
 
 
@@ -49,9 +49,13 @@ def _section_minutes(section, fallback):
 
 
 def _segment_max_tokens(minutes, language):
-    """按口播分钟数估算单段 max_tokens，留 1.6 倍余量并限制在 800-4000。"""
+    """按口播分钟数估算单段 max_tokens，留 1.6 倍余量并限制在 2500-6000。
+
+    下限 2500 是为推理型模型留的：思考过程也消耗 max_tokens，
+    预算太小会出现正文为空（finish_reason=length）导致整段失败。
+    """
     rate = 240 if language == 'zh' else 150
-    return max(800, min(4000, int(round(minutes * rate * 1.6))))
+    return max(2500, min(6000, int(round(minutes * rate * 1.6)) + 1500))
 
 
 def _writer_prompt(role_rule, language_rule):
@@ -100,17 +104,19 @@ def normalize_citations(script):
 
 
 async def _json_completion(client, prompt, payload, max_tokens=1800):
-    for _ in range(2):
+    budget = max_tokens
+    for _ in range(3):
         try:
             response = await asyncio.wait_for(client.chat_completion([
                 {"role": "system", "content": prompt},
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-            ], temperature=0.2, max_tokens=max_tokens), timeout=90)
+            ], temperature=0.2, max_tokens=budget), timeout=120)
             data = parse_model_json(response)
             if isinstance(data, dict):
                 return data
         except (ValueError, TypeError, asyncio.TimeoutError) as error:
             logger.warning("Podcast agent JSON response failed: %s", type(error).__name__)
+        budget = min(budget * 2, 12000)  # 推理模型思考耗尽预算时放大重试
     raise ValueError("Agent response was not valid JSON")
 
 
@@ -251,13 +257,20 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
         base_payload['previous_script'] = previous_script
 
         async def complete(payload, max_tokens):
-            content = await asyncio.wait_for(client.chat_completion([
-                {'role': 'system', 'content': prompt},
-                {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)},
-            ], temperature=0.7, max_tokens=max_tokens), timeout=180)
-            if not isinstance(content, str) or not content.strip():
-                raise ValueError('播客脚本为空')
-            return content.strip()
+            # 空正文多为推理模型思考耗尽 max_tokens 或偶发空响应：
+            # 逐次放大预算重试，而不是让整段（乃至整个任务）直接失败。
+            budget = max_tokens
+            for attempt in range(3):
+                content = await asyncio.wait_for(client.chat_completion([
+                    {'role': 'system', 'content': prompt},
+                    {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)},
+                ], temperature=0.7, max_tokens=budget), timeout=180)
+                if isinstance(content, str) and content.strip():
+                    return content.strip()
+                logger.warning('Podcast writer returned empty content (attempt %d, max_tokens=%d)',
+                               attempt + 1, budget)
+                budget = min(budget * 2, 12000)
+            raise ValueError('播客脚本为空')
 
         plan = state.get('plan') if isinstance(state.get('plan'), dict) else {}
         outline = plan.get('outline') if isinstance(plan.get('outline'), list) else []

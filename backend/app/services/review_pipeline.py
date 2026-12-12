@@ -40,7 +40,7 @@ async def curate_review_sources(client, book, sources):
                 response = await asyncio.wait_for(client.chat_completion([
                     {"role": "system", "content": prompt},
                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-                ], temperature=0.2, max_tokens=1200), timeout=60)
+                ], temperature=0.2, max_tokens=1200), timeout=90)
                 data = parse_model_json(response)
                 if not isinstance(data, dict) or not isinstance(data.get("keep"), list):
                     raise ValueError("Invalid source screening")
@@ -73,7 +73,7 @@ async def curate_review_sources(client, book, sources):
                 response = await asyncio.wait_for(client.chat_completion([
                     {"role": "system", "content": prompt},
                     {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-                ], temperature=0.2, max_tokens=3500), timeout=75)
+                ], temperature=0.2, max_tokens=3500), timeout=150)
                 data = parse_model_json(response)
                 if not isinstance(data, dict) or not isinstance(data.get('findings'), list) or not isinstance(data.get('gaps'), list):
                     raise ValueError('Invalid evidence analysis')

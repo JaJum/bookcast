@@ -29,8 +29,10 @@ class LLMClient:
         self.client = AsyncOpenAI(
             api_key=settings.LLM_API_KEY,
             base_url=settings.LLM_BASE_URL,
-            timeout=60,
-            max_retries=2,
+            # 推理模型单次生成常超过 60s，客户端超时必须大于外层 wait_for 的预算，
+            # 否则长生成会被 httpx 提前掐断（表现为随机任务失败）。
+            timeout=180,
+            max_retries=1,
         )
         self.model = settings.LLM_MODEL
         self.max_tokens = settings.LLM_MAX_TOKENS
@@ -53,13 +55,24 @@ class LLMClient:
         Returns:
             Response content as string
         """
-        response = await asyncio.wait_for(self.client.chat.completions.create(
-            model=self.model,
-            messages=messages,
-            temperature=temperature if temperature is not None else self.temperature,
-            max_tokens=max_tokens if max_tokens is not None else self.max_tokens,
-        ), timeout=190)
-        return response.choices[0].message.content
+        # 推理模型的思考过程也消耗 max_tokens：预算太小时正文为空。
+        # 在客户端层统一兜底——空正文时放大预算重试，所有调用方受益。
+        budget = max_tokens if max_tokens is not None else self.max_tokens
+        for attempt in range(3):
+            response = await asyncio.wait_for(self.client.chat.completions.create(
+                model=self.model,
+                messages=messages,
+                temperature=temperature if temperature is not None else self.temperature,
+                max_tokens=budget,
+            ), timeout=190)
+            content = response.choices[0].message.content if response.choices else None
+            if isinstance(content, str) and content.strip():
+                return content
+            finish = response.choices[0].finish_reason if response.choices else 'no_choices'
+            logger.warning('LLM returned empty content (attempt %d, max_tokens=%d, finish_reason=%s)',
+                           attempt + 1, budget, finish)
+            budget = min(budget * 2, 16000)
+        return ''
 
     async def analyze_theme_match(
         self,

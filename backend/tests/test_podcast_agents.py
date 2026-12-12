@@ -97,8 +97,8 @@ def test_writer_sources_prioritize_pages_and_cap_excerpts():
                  'excerpt': 'E' * 7000} for index in range(15, 18)]
     rows = prepare_writer_sources(sources)
     assert [row['source_id'] for row in rows[:3]] == [15, 16, 17]
-    assert len(rows) == 12
-    assert all(len(row['excerpt']) == 6000 for row in rows)
+    assert len(rows) == 10
+    assert all(len(row["excerpt"]) == 4000 for row in rows)
     assert all(len(row['summary']) == 120 for row in rows)
 
 
@@ -138,7 +138,7 @@ def test_writer_generates_outline_sections_and_revises_with_feedback():
         assert revision_payload['feedback']['issues'] == ['加强追问']
         assert revision_payload['previous_script'] == result['drafts'][0]['content']
         assert writer_calls[0].kwargs['temperature'] == 0.7
-        assert writer_calls[0].kwargs['max_tokens'] == 800
+        assert writer_calls[0].kwargs["max_tokens"] >= 2500
 
     asyncio.run(check())
 

@@ -52,6 +52,119 @@ def test_citation_formats_are_normalized_without_inventing_ids():
     assert normalize_citations('观点[来源ID 12, 34]；另一观点【来源：56】。') == '观点[12][34]；另一观点[56]。'
 
 
+def test_research_fetches_five_pages_and_keeps_long_excerpts():
+    async def check():
+        request = {**_request(), 'theme': 'Test Book'}
+        plan = json.dumps({'premise': 'Discuss', 'outline': [{'title': 'Opening', 'minutes': 2, 'focus': 'Book'}]})
+        initial = [{'title': f'Initial {index}', 'url': f'https://example.org/i{index}', 'content': 'I' * 3000}
+                   for index in range(1, 8)]
+        gap = [{'title': f'Gap {index}', 'url': f'https://example.org/g{index}', 'content': 'C' * 3000}
+               for index in range(1, 7)]
+        client = type('Client', (), {})()
+        client.chat_completion = AsyncMock(side_effect=[plan, _script(), json.dumps({'approved': True, 'issues': [], 'summary': '通过'})])
+        search = type('Search', (), {})()
+        search.search = AsyncMock(side_effect=[initial, gap])
+        fetcher = type('Fetcher', (), {})()
+        fetcher.fetch_content = AsyncMock(return_value=('P' * 13000, None))
+        calls = []
+
+        async def curate(client, book, sources):
+            calls.append(len(sources))
+            if len(calls) == 1:
+                return sources, {'findings': [], 'gaps': ['缺少原文细节']}, []
+            return sources, {'findings': [], 'gaps': []}, []
+
+        with patch('app.services.podcast_agents.MaterialSearcherService', return_value=fetcher), \
+                patch('app.services.podcast_agents.curate_review_sources', new_callable=AsyncMock, side_effect=curate):
+            result = await run_podcast_flow(request, client=client, search=search)
+        assert result['decision'] == 'approved', result['reviews']
+        assert fetcher.fetch_content.await_count == 5
+        assert search.search.await_count == 2
+        page_sources = [source for source in result['sources'] if source['source_id'] >= 9]
+        assert len(page_sources) == 5
+        assert all(len(source['excerpt']) == 12000 for source in page_sources)
+        assert all(len(source['summary']) == 2000 for source in page_sources)
+
+    asyncio.run(check())
+
+
+def test_writer_sources_prioritize_pages_and_cap_excerpts():
+    from app.services.podcast_agents import prepare_writer_sources
+
+    sources = [{'source_id': index, 'basis': 'search_snippet', 'summary': 'S' * 120,
+                'excerpt': 'E' * 7000} for index in range(1, 15)]
+    sources += [{'source_id': index, 'basis': 'page', 'summary': 'P' * 120,
+                 'excerpt': 'E' * 7000} for index in range(15, 18)]
+    rows = prepare_writer_sources(sources)
+    assert [row['source_id'] for row in rows[:3]] == [15, 16, 17]
+    assert len(rows) == 12
+    assert all(len(row['excerpt']) == 6000 for row in rows)
+    assert all(len(row['summary']) == 120 for row in rows)
+
+
+def test_writer_generates_outline_sections_and_revises_with_feedback():
+    async def check():
+        outline = [{'title': 'Hook', 'minutes': 1, 'focus': '开场'}, {'title': 'Body', 'minutes': 1, 'focus': '展开'}]
+        plan = json.dumps({'premise': 'Discuss', 'outline': outline})
+        first_host = '主持人：' + ('第一段用具体场景开场。' * 18) + '[1]'
+        first_guest = '嘉宾：' + ('我追问一个关键细节。' * 20) + '[1]'
+        revision_host = '主持人：' + ('修订后的开场更有钩子。' * 18) + '[1]'
+        revision_guest = '嘉宾：' + ('修订后继续追问细节。' * 20) + '[1]'
+        reject = json.dumps({'approved': False, 'issues': ['加强追问'], 'summary': '重写',
+                             'scores': {'hook': 3, 'specificity': 3, 'dynamics': 3, 'pacing': 3}})
+        approve = json.dumps({'approved': True, 'issues': [], 'summary': '通过',
+                              'scores': {'hook': 4, 'specificity': 4, 'dynamics': 4, 'pacing': 4}})
+        client = type('Client', (), {})()
+        client.chat_completion = AsyncMock(side_effect=[plan, first_host, first_guest, reject,
+                                                        revision_host, revision_guest, approve])
+        search = type('Search', (), {})()
+        search.search = AsyncMock(return_value=[])
+        with patch('app.services.podcast_agents.curate_review_sources', new_callable=AsyncMock,
+                   side_effect=lambda client, book, sources: (sources, {'findings': [], 'gaps': []}, [])):
+            result = await run_podcast_flow({**_request(), 'duration': 2}, client=client, search=search)
+        assert result['decision'] == 'approved', result['reviews']
+        assert result['drafts'][0]['content'] == first_host + '\n\n' + first_guest
+        assert result['drafts'][1]['content'] == revision_host + '\n\n' + revision_guest
+        writer_calls = [call for call in client.chat_completion.await_args_list
+                        if '播客稿作者' in call.args[0][0]['content']]
+        assert len(writer_calls) == 4
+        first_payload = json.loads(writer_calls[0].args[0][1]['content'])
+        second_payload = json.loads(writer_calls[1].args[0][1]['content'])
+        revision_payload = json.loads(writer_calls[2].args[0][1]['content'])
+        assert first_payload['plan']['outline'] == outline
+        assert first_payload['section']['title'] == 'Hook'
+        assert second_payload['section']['title'] == 'Body'
+        assert second_payload['previous_tail'] == first_host
+        assert revision_payload['feedback']['issues'] == ['加强追问']
+        assert revision_payload['previous_script'] == result['drafts'][0]['content']
+        assert writer_calls[0].kwargs['temperature'] == 0.7
+        assert writer_calls[0].kwargs['max_tokens'] == 800
+
+    asyncio.run(check())
+
+
+def test_critic_low_attraction_score_forces_revision_and_saves_scores():
+    async def check():
+        plan = json.dumps({'premise': 'Discuss', 'outline': [{'title': 'Opening', 'minutes': 2, 'focus': 'Book'}]})
+        low = json.dumps({'approved': True, 'issues': [], 'summary': '勉强',
+                          'scores': {'hook': 2, 'specificity': 4, 'dynamics': 4, 'pacing': 4}})
+        high = json.dumps({'approved': True, 'issues': [], 'summary': '通过',
+                           'scores': {'hook': 4, 'specificity': 4, 'dynamics': 4, 'pacing': 4}})
+        client = type('Client', (), {})()
+        client.chat_completion = AsyncMock(side_effect=[plan, _script(), low, _script(), high])
+        search = type('Search', (), {})()
+        search.search = AsyncMock(return_value=[])
+        with patch('app.services.podcast_agents.curate_review_sources', new_callable=AsyncMock,
+                   side_effect=lambda client, book, sources: (sources, {'findings': [], 'gaps': []}, [])):
+            result = await run_podcast_flow(_request(), client=client, search=search)
+        assert result['decision'] == 'approved', result['reviews']
+        assert result['reviews'][0]['scores']['hook'] == 2
+        assert not result['reviews'][0]['approved']
+        assert any('hook' in issue and '开头 30 秒' in issue for issue in result['reviews'][0]['issues'])
+
+    asyncio.run(check())
+
+
 def test_english_script_keeps_speaker_labels_and_rejects_chinese_dialogue():
     async def check():
         plan = json.dumps({'premise': 'Discuss', 'outline': [{'title': 'Opening', 'minutes': 2, 'focus': 'Book'}]})

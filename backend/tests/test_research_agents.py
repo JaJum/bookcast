@@ -155,3 +155,30 @@ def test_review_agents_screen_sources_and_validate_evidence_ids():
         assert not warnings
         assert parse_model_json('{"paragraphs":[{"text":"example",source_ids":[1]}]}')['paragraphs'][0]['source_ids'] == [1]
     asyncio.run(check())
+
+
+def test_review_pipeline_uses_short_screen_excerpts_and_long_evidence_excerpts():
+    from app.services.review_pipeline import curate_review_sources
+
+    async def check():
+        sources = [{'source_id': 1, 'title': 'Book', 'source_type': 'reader_review', 'basis': 'page',
+                    'summary': 'S' * 3000, 'excerpt': 'E' * 5000}]
+        findings = [{'kind': '读者意见', 'text': f'观点{index}', 'source_ids': [1]} for index in range(45)]
+        client = type('Client', (), {})()
+        client.chat_completion = AsyncMock(side_effect=[
+            '{"keep":[1]}',
+            json.dumps({'findings': findings, 'gaps': []}, ensure_ascii=False),
+        ])
+        selected, evidence, warnings = await curate_review_sources(client, {'title': 'Book', 'author': 'Author'}, sources)
+        assert [row['source_id'] for row in selected] == [1]
+        assert len(evidence['findings']) == 40
+        assert not warnings
+        screen_payload = json.loads(client.chat_completion.await_args_list[0].args[0][1]['content'])
+        evidence_payload = json.loads(client.chat_completion.await_args_list[1].args[0][1]['content'])
+        assert len(screen_payload['sources'][0]['excerpt']) == 1500
+        assert len(evidence_payload['sources'][0]['excerpt']) == 4000
+        assert screen_payload['sources'][0]['summary'] == 'S' * 3000
+        assert evidence_payload['sources'][0]['summary'] == 'S' * 3000
+        assert client.chat_completion.await_args_list[1].kwargs['max_tokens'] == 3500
+
+    asyncio.run(check())

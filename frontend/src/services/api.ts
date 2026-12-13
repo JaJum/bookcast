@@ -65,6 +65,11 @@ export const configApi = {
   get: async (): Promise<{ default_voices: VoiceDefaults; douyin_voice?: string }> => (await api.get('/config')).data,
 }
 
+export type HistoryItem = {
+  id: number; research_id: number; book_title: string; theme: string; format: string; status: string
+  favorite: boolean; batch_id: string | null; batch_index: number | null; title: string
+  has_draft: boolean; excerpt: string; scores: Record<string, number>; created_at: string
+}
 export type PodcastBatch = {
   batch_id: string; total: number; counts: Record<string, number>; progress_percent: number
   episodes: Array<{ run_id: number; batch_index: number; theme: string; hook: string; status: string; current_step: string | null; error_message: string | null; has_draft: boolean; title: string }>
@@ -82,6 +87,10 @@ export const podcastApi = {
   createBatch: async (data: { research_id: number; episodes: Array<{ theme: string; hook?: string }>; format: 'podcast' | 'douyin'; language: 'zh' | 'en'; duration: number; style: string; audience: string }): Promise<PodcastBatch> => (await api.post('/podcasts/batch', data)).data,
   getBatch: async (batchId: string): Promise<PodcastBatch> => (await api.get(`/podcasts/batch/${batchId}`)).data,
   exportBatch: async (batchId: string) => downloadBlob(`/podcasts/batch/${batchId}/export`, `合集-${batchId.slice(0, 8)}.zip`),
+  history: async (params: { q?: string; favorite_only?: boolean; format?: string }): Promise<{ total: number; items: HistoryItem[] }> => (await api.get('/podcasts/history', { params })).data,
+  setFavorite: async (id: number, favorite: boolean): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/favorite`, { favorite })).data,
+  regenerate: async (id: number): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/regenerate`)).data,
+  exportRun: async (id: number, theme: string) => downloadBlob(`/podcasts/${id}/export`, `${theme || `podcast-${id}`}.zip`),
   create: async (data: { research_id: number; format: 'podcast' | 'douyin'; speaker_count: number; language: 'zh' | 'en'; theme: string; duration: number; style: string; audience: string; reference_text: string }): Promise<PodcastRun> => (await api.post('/podcasts/', data)).data,
   get: async (id: number): Promise<PodcastRun> => (await api.get(`/podcasts/${id}`)).data,
   retry: async (id: number): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/retry`)).data,

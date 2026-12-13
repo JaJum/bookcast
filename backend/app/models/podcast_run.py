@@ -1,5 +1,5 @@
 """Persist a podcast-production run and its review history."""
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.sql import func
 
 from app.core.database import Base
@@ -22,5 +22,6 @@ class PodcastRun(Base):
     audio_file = Column(String(150), nullable=True)
     batch_id = Column(String(36), nullable=True, index=True)
     batch_index = Column(Integer, nullable=True)
+    favorite = Column(Boolean, nullable=False, default=False, server_default='0')
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     completed_at = Column(DateTime, nullable=True)

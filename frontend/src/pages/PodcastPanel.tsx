@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { configApi, healthApi, podcastApi, voiceApi } from '../services/api'
-import type { PodcastRun, PodcastBatch, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
+import type { PodcastRun, PodcastBatch, HistoryItem, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
 import VoiceRecorder from './VoiceRecorder'
 
 const voiceKey = (userId: number, role: string) => `podcast_voice_${userId}_${role}`
@@ -33,6 +33,11 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
   const [error, setError] = useState<string | null>(null)
   const [batch, setBatch] = useState<PodcastBatch | null>(null)
   const [batchSubmitting, setBatchSubmitting] = useState(false)
+  const [history, setHistory] = useState<HistoryItem[]>([])
+  const [historyQuery, setHistoryQuery] = useState('')
+  const [favoriteOnly, setFavoriteOnly] = useState(false)
+  const loadHistory = () => { podcastApi.history({ q: historyQuery || undefined, favorite_only: favoriteOnly || undefined }).then((r) => setHistory(r.items)).catch(() => {}) }
+  useEffect(loadHistory, [favoriteOnly, run?.status])
 
   useEffect(() => {
     let active = true
@@ -266,5 +271,29 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
       {result.drafts.length > 1 && <details className="text-sm border rounded p-3"><summary className="cursor-pointer">查看之前的脚本版本</summary>{result.drafts.slice(0, -1).map((draft) => <div key={draft.iteration} className="mt-3"><strong>第 {draft.iteration} 版</strong><p className="whitespace-pre-wrap mt-2">{draft.content}</p></div>)}</details>}
       <details className="text-sm border rounded p-3"><summary className="cursor-pointer">查看资料来源和各版评审</summary><ul className="mt-2 space-y-1">{result.sources.map((source) => <li key={source.source_id}>[{source.source_id}] {/^https?:\/\//i.test(source.url) ? <a className="text-blue-600 underline" href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a> : source.title}（{source.source_type}）</li>)}</ul>{result.reviews.map((review) => <p key={review.iteration} className="mt-2">第 {review.iteration} 版：{review.approved ? '通过' : '未通过'}；{review.summary} {review.issues.join('；')}</p>)}</details>
     </div>}
+    <div className="mt-6 border-t pt-4">
+      <strong>稿件历史库</strong>
+      <div className="flex flex-wrap items-center gap-2 mt-2">
+        <input value={historyQuery} onChange={(e) => setHistoryQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') loadHistory() }} placeholder="搜索主题 / 书名 / 正文" className="rounded border px-3 py-1 text-sm" />
+        <button type="button" onClick={loadHistory} className="px-3 py-1 rounded border text-sm">搜索</button>
+        <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={favoriteOnly} onChange={(e) => setFavoriteOnly(e.target.checked)} />只看收藏</label>
+      </div>
+      {!history.length && <p className="text-sm text-gray-500 mt-2">暂无稿件，生成后会自动归档到这里，刷新不丢失。</p>}
+      <ul className="mt-2 space-y-2 text-sm">{history.map((item) => <li key={item.id} className="border rounded p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" title={item.favorite ? '取消收藏' : '收藏'} onClick={async () => { await podcastApi.setFavorite(item.id, !item.favorite).catch(() => {}); loadHistory() }} className="text-lg">{item.favorite ? '⭐' : '☆'}</button>
+          <strong>{item.theme || item.book_title}</strong>
+          <span className="text-gray-500">{item.book_title} · {item.format === 'douyin' ? '抖音' : '播客'} · {item.status}{item.batch_id ? ` · 合集第${(item.batch_index ?? 0) + 1}集` : ''} · {new Date(item.created_at).toLocaleString()}</span>
+          {item.scores?.hook != null && <span>钩子 {item.scores.hook}/5</span>}
+        </div>
+        {item.title && <p>《{item.title}》</p>}
+        {item.excerpt && <p className="text-gray-500">{item.excerpt}…</p>}
+        <div className="flex gap-2 mt-1">
+          <button type="button" className="px-2 py-1 rounded border" onClick={() => podcastApi.get(item.id).then(setRun).catch(() => setError('加载稿件失败。'))}>查看</button>
+          <button type="button" className="px-2 py-1 rounded border" onClick={async () => { try { setRun(await podcastApi.regenerate(item.id)); loadHistory() } catch (err: any) { setError(err.response?.data?.detail?.message || err.response?.data?.detail || '再生成失败。') } }}>再生成一版</button>
+          {item.has_draft && <button type="button" className="px-2 py-1 rounded border" onClick={() => podcastApi.exportRun(item.id, item.theme).catch(() => setError('导出失败。'))}>导出 zip</button>}
+        </div>
+      </li>)}</ul>
+    </div>
   </div>
 }

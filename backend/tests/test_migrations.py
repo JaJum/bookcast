@@ -10,4 +10,4 @@ def test_alembic_upgrade_head_on_empty_db(tmp_path):
     assert result.returncode == 0, result.stderr[-2000:]
     result = subprocess.run([sys.executable, '-m', 'alembic', 'current'],
                             capture_output=True, text=True, env=env, timeout=60)
-    assert '003' in result.stdout
+    assert '004' in result.stdout

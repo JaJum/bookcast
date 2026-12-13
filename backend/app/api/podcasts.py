@@ -19,7 +19,7 @@ from app.core.queue import creation_guard, enqueue_podcast, enqueue_podcast_audi
 from app.models.book import Book, BookList
 from app.models.podcast_run import PodcastRun
 from app.models.research import Research
-from app.services.creator_tools import batch_zip, latest_draft
+from app.services.creator_tools import batch_zip, clean_script, latest_draft, run_zip
 from app.models.user import SavedVoice, User
 from app.services.podcast_audio import DEFAULT_VOICES, DOUYIN_NARRATION_VOICE, MAX_VOICE_SAMPLE_BYTES, create_custom_voice, script_segments, speaker_labels
 
@@ -142,6 +142,7 @@ class PodcastRunResponse(BaseModel):
     batch_index: int | None = None
     theme: str = ''
     format: str = 'podcast'
+    favorite: bool = False
 
     model_config = {'extra': 'allow'}
 
@@ -149,6 +150,10 @@ class PodcastRunResponse(BaseModel):
 class PodcastAudioCreate(BaseModel):
     voices: dict[str, str]
     accept_review_issues: bool = False
+
+
+class FavoriteCreate(BaseModel):
+    favorite: bool
 
 
 class PodcastRevisionCreate(BaseModel):
@@ -169,6 +174,7 @@ def _response(run):
             'batch_id': run.batch_id, 'batch_index': run.batch_index,
             'theme': (run.request or {}).get('theme', ''),
             'format': (run.request or {}).get('format', 'podcast'),
+            'favorite': bool(run.favorite),
             'audio_url': f'/api/podcasts/{run.id}/audio?v={run.audio_file}' if run.audio_status == 'completed' and run.audio_file else
                          f'/api/podcasts/{run.id}/audio' if run.audio_status == 'completed' else None}
 
@@ -293,6 +299,92 @@ async def export_podcast_batch(batch_id: str, db: AsyncSession = Depends(get_db)
     runs = await _owned_batch(db, batch_id, user)
     filename = quote(f'合集-{batch_id[:8]}.zip')
     return Response(batch_zip(runs), media_type='application/zip',
+                    headers={'Content-Disposition': f"attachment; filename*=UTF-8''{filename}"})
+
+
+@router.get('/history')
+async def podcast_history(q: str = '', favorite_only: bool = False, format: str = '',
+                          limit: int = 50, offset: int = 0,
+                          db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    limit = max(1, min(limit, 100))
+    rows = (await db.execute(select(PodcastRun, Book.title).join(Research, PodcastRun.research_id == Research.id)
+        .join(Book, Research.book_id == Book.id).join(BookList, Book.book_list_id == BookList.id)
+        .where(BookList.user_id == user.id)
+        .order_by(PodcastRun.id.desc()).limit(500))).all()
+    needle = q.strip().lower()
+    items = []
+    for run, book_title in rows:
+        request = run.request or {}
+        result = run.result or {}
+        pack = result.get('publish_pack') or {}
+        draft = latest_draft(result)
+        if favorite_only and not run.favorite:
+            continue
+        if format and request.get('format', 'podcast') != format:
+            continue
+        haystack = ' '.join([book_title or '', request.get('theme', ''), pack.get('title', ''), draft]).lower()
+        if needle and needle not in haystack:
+            continue
+        reviews = result.get('reviews') or []
+        items.append({'id': run.id, 'research_id': run.research_id, 'book_title': book_title,
+                      'theme': request.get('theme', ''), 'format': request.get('format', 'podcast'),
+                      'status': run.status, 'favorite': bool(run.favorite),
+                      'batch_id': run.batch_id, 'batch_index': run.batch_index,
+                      'title': pack.get('title', ''), 'has_draft': bool(draft),
+                      'excerpt': clean_script(draft)[:120],
+                      'scores': (reviews[-1].get('scores') or {}) if reviews else {},
+                      'created_at': run.created_at})
+    return {'total': len(items), 'items': items[offset:offset + limit]}
+
+
+@router.post('/{run_id}/favorite')
+async def set_podcast_favorite(run_id: int, request: FavoriteCreate,
+                               db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    run = await owned_podcast(db, run_id, user)
+    run.favorite = request.favorite
+    await db.commit()
+    return _response(run)
+
+
+@router.post('/{run_id}/regenerate', response_model=PodcastRunResponse)
+async def regenerate_podcast(run_id: int, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    """再生成一版: same research + request, fresh run (old稿件保留在历史库)."""
+    source = await owned_podcast(db, run_id, user)
+    check_rate(f'task:podcast:{user.id}', 30, 86400)
+    try:
+        async with creation_guard(f'podcast:{source.research_id}'):
+            existing = (await db.execute(select(PodcastRun).where(
+                PodcastRun.research_id == source.research_id,
+                PodcastRun.status.in_(['queued', 'running'])).limit(1))).scalar_one_or_none()
+            if existing:
+                raise HTTPException(status_code=409, detail={'message': '这项研究已有进行中的任务。', 'run_id': existing.id})
+            run = PodcastRun(research_id=source.research_id, status='queued',
+                             request=dict(source.request or {}))
+            db.add(run)
+            await db.commit()
+            await db.refresh(run)
+            try:
+                enqueue_podcast(run.id)
+            except RedisError:
+                run.status = 'failed'
+                run.error_message = '无法连接任务队列，请检查 Redis 服务。'
+                await db.commit()
+                raise HTTPException(status_code=503, detail=run.error_message)
+    except TimeoutError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except RedisError:
+        raise HTTPException(status_code=503, detail='无法连接任务队列，请检查 Redis 服务。')
+    return _response(run)
+
+
+@router.get('/{run_id}/export')
+async def export_podcast(run_id: int, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    run = await owned_podcast(db, run_id, user)
+    if not latest_draft(run.result):
+        raise HTTPException(status_code=409, detail='稿件尚未生成，无法导出。')
+    theme = (run.request or {}).get('theme') or f'podcast-{run_id}'
+    filename = quote(f'{theme}.zip')
+    return Response(run_zip(run), media_type='application/zip',
                     headers={'Content-Disposition': f"attachment; filename*=UTF-8''{filename}"})
 
 

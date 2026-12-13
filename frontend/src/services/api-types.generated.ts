@@ -89,4 +89,5 @@ export interface PodcastRunResponse {
   batch_index: number | null
   theme: string
   format: string
+  favorite: boolean
 }

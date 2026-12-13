@@ -488,6 +488,12 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                          'pacing': '删减重复摘要，调整段落长短和停顿'}
                 issues.append('吸引力维度偏低，需要具体修改：' + '；'.join(
                     f'{dimension} {scores[dimension]:g} 分，{hints[dimension]}' for dimension in low_scores))
+            if re.search(r'未在现有资料|未核对|资料中未|\[\d+\]\[\d+\]', draft):
+                mechanical.append('稿件混入编辑备注/未核对标注，必须删除，只留口播正文。')
+            if state.get('format') == 'douyin' and draft.count('？') + draft.count('?') > 2:
+                mechanical.append('设问太多：全篇问号最多 2 个，观点用断言推进，问题只留结尾引战一个。')
+            if state.get('format') == 'douyin' and re.search(r'上一段|这一段|上一节|接下来我们|有人会说|有评论|两种读法', draft):
+                mechanical.append('禁止论文式过渡与 hedging（上一段/有人会说/有评论/两种读法），直接断言推进命运。')
             approved = review['approved'] and not issues and not mechanical
             if state.get('format') == 'douyin' and not mechanical and not low_scores:
                 # 抖音模式 issues 是文学润色建议而非否决理由：分数达标且无硬伤
@@ -500,12 +506,6 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
         except Exception as error:
             logger.warning('Podcast critic failed: %s', type(error).__name__)
             approved, issues, summary, scores = False, ['评审未能完成，请人工核查。'], '评审未完成', {}
-        if re.search(r'未在现有资料|未核对|资料中未|\[\d+\]\[\d+\]', draft):
-            mechanical.append('稿件混入编辑备注/未核对标注，必须删除，只留口播正文。')
-        if state.get('format') == 'douyin' and draft.count('？') + draft.count('?') > 2:
-            mechanical.append('设问太多：全篇问号最多 2 个，观点用断言推进，问题只留结尾引战一个。')
-        if state.get('format') == 'douyin' and re.search(r'上一段|这一段|上一节|接下来我们|有人会说|有评论|两种读法', draft):
-            mechanical.append('禁止论文式过渡与 hedging（上一段/有人会说/有评论/两种读法），直接断言推进命运。')
         issues = list(dict.fromkeys(mechanical + issues))
         feedback = {'iteration': iteration, 'approved': approved, 'issues': issues,
                     'summary': summary, 'estimated_minutes': duration, 'scores': scores}

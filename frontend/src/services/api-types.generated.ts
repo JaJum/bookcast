@@ -13,40 +13,40 @@ export interface PodcastCreate {
 }
 
 export interface PublishPack {
-  title?: string
-  cover_text?: string
-  description?: string
-  hashtags?: Array<string>
-  pinned_comment?: string
-  cover_prompt?: string
-  voice_notes?: Array<Record<string, any>>
-  next_episode?: string
-  series_plan?: Array<Record<string, any>>
+  title: string
+  cover_text: string
+  description: string
+  hashtags: Array<string>
+  pinned_comment: string
+  cover_prompt: string
+  voice_notes: Array<Record<string, any>>
+  next_episode: string
+  series_plan: Array<Record<string, any>>
 }
 
 export interface PodcastResult {
-  plan?: Record<string, any>
-  evidence?: Record<string, any>
-  warnings?: Array<string>
-  drafts?: Array<Record<string, any>>
-  reviews?: Array<Record<string, any>>
-  sources?: Array<Record<string, any>>
-  publish_pack?: PublishPack | null
+  plan: Record<string, any>
+  evidence: Record<string, any>
+  warnings: Array<string>
+  drafts: Array<Record<string, any>>
+  reviews: Array<Record<string, any>>
+  sources: Array<Record<string, any>>
+  publish_pack: PublishPack | null
 }
 
 export interface PodcastRunResponse {
   id: number
   research_id: number
   status: string
-  language?: string
+  language: string
   speaker_count: number
   speakers: Array<string>
-  current_step?: string | null
-  error_message?: string | null
-  result?: PodcastResult | null
-  audio_status?: string | null
-  audio_step?: string | null
-  audio_error?: string | null
-  audio_voices?: Record<string, any> | null
-  audio_url?: string | null
+  current_step: string | null
+  error_message: string | null
+  result: PodcastResult | null
+  audio_status: string | null
+  audio_step: string | null
+  audio_error: string | null
+  audio_voices: Record<string, any> | null
+  audio_url: string | null
 }

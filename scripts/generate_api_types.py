@@ -36,7 +36,8 @@ def main():
         required = set(schema.get('required', []))
         lines.append(f'export interface {name} {{')
         for prop, prop_schema in schema.get('properties', {}).items():
-            optional = '' if prop in required else '?'
+            # Response models always serialize every field; defaults are not optional on the wire.
+            optional = '' if name != 'PodcastCreate' or prop in required else '?'
             lines.append(f'  {prop}{optional}: {ts_type(prop_schema)}')
         lines.append('}')
         lines.append('')

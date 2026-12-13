@@ -67,7 +67,7 @@ export const healthApi = {
 
 export type VoiceDefaults = { 主持人: string; 嘉宾: string }
 export const configApi = {
-  get: async (): Promise<{ default_voices: VoiceDefaults }> => (await api.get('/config')).data,
+  get: async (): Promise<{ default_voices: VoiceDefaults; douyin_voice?: string }> => (await api.get('/config')).data,
 }
 
 export const podcastApi = {

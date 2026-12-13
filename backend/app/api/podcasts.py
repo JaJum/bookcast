@@ -15,7 +15,7 @@ from app.core.queue import creation_guard, enqueue_podcast, enqueue_podcast_audi
 from app.models.podcast_run import PodcastRun
 from app.models.research import Research
 from app.models.user import SavedVoice, User
-from app.services.podcast_audio import DEFAULT_VOICES, MAX_VOICE_SAMPLE_BYTES, create_custom_voice, script_segments, speaker_labels
+from app.services.podcast_audio import DEFAULT_VOICES, DOUYIN_NARRATION_VOICE, MAX_VOICE_SAMPLE_BYTES, create_custom_voice, script_segments, speaker_labels
 
 router = APIRouter(prefix='/podcasts', tags=['podcasts'], dependencies=[Depends(current_user)])
 
@@ -243,7 +243,7 @@ async def create_podcast_audio(run_id: int, request: PodcastAudioCreate, db: Asy
     if set(request.voices) != set(speakers) or any(not request.voices[role].strip() or len(request.voices[role]) > 200 for role in speakers):
         raise HTTPException(status_code=400, detail='请为每位播客角色填写有效音色 ID。')
     saved_voices = (await db.execute(select(SavedVoice.voice_id).where(SavedVoice.user_id == user.id))).scalars().all()
-    permitted = set(saved_voices) | set(DEFAULT_VOICES.values())
+    permitted = set(saved_voices) | set(DEFAULT_VOICES.values()) | {DOUYIN_NARRATION_VOICE}
     if any(request.voices[role].strip() not in permitted for role in speakers):
         raise HTTPException(status_code=403, detail='只能使用当前账号保存的音色或默认音色。')
     if run.audio_status in ('queued', 'running'):

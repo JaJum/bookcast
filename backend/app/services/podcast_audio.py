@@ -19,6 +19,7 @@ DEFAULT_VOICES = {
     '主持人': 'FunAudioLLM/CosyVoice2-0.5B:bella',
     '嘉宾': 'FunAudioLLM/CosyVoice2-0.5B:anna',
 }
+DOUYIN_NARRATION_VOICE = 'FunAudioLLM/CosyVoice2-0.5B:alex'  # 低沉男声旁白，抖音人物传同款氛围
 TTS_BATCH_SIZE = 3
 TTS_TURN_LENGTH = 120
 ENGLISH_TURN_LENGTH = 240

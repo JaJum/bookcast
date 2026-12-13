@@ -13,7 +13,7 @@ from app.core.database import init_db
 from app.core.database import engine
 from app.core.queue import redis_conn
 from rq import Worker
-from app.services.podcast_audio import DEFAULT_VOICES
+from app.services.podcast_audio import DEFAULT_VOICES, DOUYIN_NARRATION_VOICE
 from app.api.books import router as books_router
 from app.api.research import router as research_router
 from app.api.podcasts import router as podcasts_router
@@ -82,7 +82,7 @@ async def health_check():
 
 @app.get('/api/config')
 async def public_config():
-    return {'default_voices': DEFAULT_VOICES}
+    return {'default_voices': DEFAULT_VOICES, 'douyin_voice': DOUYIN_NARRATION_VOICE}
 
 
 @app.get('/health/deep')

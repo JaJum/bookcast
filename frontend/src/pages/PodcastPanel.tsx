@@ -43,9 +43,9 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
 
   useEffect(() => {
     let active = true
-    const load = () => configApi.get().then(({ default_voices }) => {
+    const load = () => configApi.get().then(({ default_voices, douyin_voice }) => {
       if (!active) return
-      setDefaultVoices(default_voices)
+      setDefaultVoices(douyin_voice ? { ...default_voices, '抖音旁白·低沉男声': douyin_voice } as VoiceDefaults : default_voices)
     }).catch(() => { if (active) setError('无法获取默认音色，请检查后端服务。') })
     load()
     window.addEventListener('focus', load)

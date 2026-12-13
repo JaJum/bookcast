@@ -350,11 +350,20 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
             except (TypeError, ValueError):
                 duration = 1.0
             fallback_minutes = max(duration / len(sections), 0.5)
+            # 抖音模式：大纲各段分钟数常虚报总和超目标，按比例压缩到目标时长，
+            # 否则每段按虚报分钟写，成稿必然超时（林冲实测 3.5 分钟）。
+            if state.get('format') == 'douyin':
+                raw = [_section_minutes(s, fallback_minutes) for s in sections]
+                total_raw = sum(raw) or duration
+                scale = duration / total_raw if total_raw > duration else 1.0
+                section_minutes = [max(m * scale, 0.3) for m in raw]
+            else:
+                section_minutes = None
             parts = []
             for index, section in enumerate(sections):
                 title = str(section.get('title') or f'第 {index + 1} 段')
                 focus = str(section.get('focus') or '')
-                minutes = _section_minutes(section, fallback_minutes)
+                minutes = section_minutes[index] if section_minutes else _section_minutes(section, fallback_minutes)
                 previous_tail = parts[-1][-500:] if parts else ''
                 budget_chars = int(minutes * (240 if state['language'] == 'zh' else 150))
                 instruction = (f'只写第 {index + 1}/{len(sections)} 段「{title}」，目标约 {minutes:g} 分钟'

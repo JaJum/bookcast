@@ -45,6 +45,7 @@ async def _run_podcast_async(run_id):
                 raise ValueError('没有可用资料，请重新研究或提供参考文章。')
             request = {'book': {'title': book.title, 'author': book.author},
                        'theme': user_input.get('theme') or book.title,
+                       'format': user_input.get('format', 'podcast'),
                        'speaker_count': user_input.get('speaker_count', 2),
                        'language': user_input.get('language', 'zh'),
                        'duration': user_input.get('duration', 5), 'style': user_input.get('style', '自然对谈'),

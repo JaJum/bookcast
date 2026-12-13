@@ -65,7 +65,23 @@ export const configApi = {
   get: async (): Promise<{ default_voices: VoiceDefaults; douyin_voice?: string }> => (await api.get('/config')).data,
 }
 
+export type PodcastBatch = {
+  batch_id: string; total: number; counts: Record<string, number>; progress_percent: number
+  episodes: Array<{ run_id: number; batch_index: number; theme: string; hook: string; status: string; current_step: string | null; error_message: string | null; has_draft: boolean; title: string }>
+}
+export const downloadBlob = async (url: string, filename: string) => {
+  const response = await api.get(url, { responseType: 'blob' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(response.data)
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(a.href)
+}
+
 export const podcastApi = {
+  createBatch: async (data: { research_id: number; episodes: Array<{ theme: string; hook?: string }>; format: 'podcast' | 'douyin'; language: 'zh' | 'en'; duration: number; style: string; audience: string }): Promise<PodcastBatch> => (await api.post('/podcasts/batch', data)).data,
+  getBatch: async (batchId: string): Promise<PodcastBatch> => (await api.get(`/podcasts/batch/${batchId}`)).data,
+  exportBatch: async (batchId: string) => downloadBlob(`/podcasts/batch/${batchId}/export`, `合集-${batchId.slice(0, 8)}.zip`),
   create: async (data: { research_id: number; format: 'podcast' | 'douyin'; speaker_count: number; language: 'zh' | 'en'; theme: string; duration: number; style: string; audience: string; reference_text: string }): Promise<PodcastRun> => (await api.post('/podcasts/', data)).data,
   get: async (id: number): Promise<PodcastRun> => (await api.get(`/podcasts/${id}`)).data,
   retry: async (id: number): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/retry`)).data,

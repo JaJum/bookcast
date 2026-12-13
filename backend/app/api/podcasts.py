@@ -1,8 +1,11 @@
 """Queue and retrieve podcast drafting runs."""
+import uuid
+from collections import Counter
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from redis.exceptions import RedisError
@@ -13,8 +16,10 @@ from app.core.database import get_db
 from app.core.auth import current_user, owned_podcast, owned_research
 from app.core.ratelimit import check_rate
 from app.core.queue import creation_guard, enqueue_podcast, enqueue_podcast_audio
+from app.models.book import Book, BookList
 from app.models.podcast_run import PodcastRun
 from app.models.research import Research
+from app.services.creator_tools import batch_zip, latest_draft
 from app.models.user import SavedVoice, User
 from app.services.podcast_audio import DEFAULT_VOICES, DOUYIN_NARRATION_VOICE, MAX_VOICE_SAMPLE_BYTES, create_custom_voice, script_segments, speaker_labels
 
@@ -29,6 +34,23 @@ class PodcastCreate(BaseModel):
     theme: str = Field(default='', max_length=200)
     duration: int = Field(default=5, ge=2, le=20)
     style: str = Field(default='自然对谈', max_length=100)
+    audience: str = Field(default='普通读者', max_length=100)
+    reference_text: str = Field(default='', max_length=20000)
+
+
+class BatchEpisode(BaseModel):
+    theme: str = Field(min_length=1, max_length=200)
+    hook: str = Field(default='', max_length=500)
+
+
+class PodcastBatchCreate(BaseModel):
+    research_id: int
+    episodes: list[BatchEpisode] = Field(min_length=1, max_length=10)
+    format: Literal['podcast', 'douyin'] = 'douyin'
+    speaker_count: int = Field(default=1, ge=1, le=4)
+    language: Literal['zh', 'en'] = 'zh'
+    duration: int = Field(default=2, ge=2, le=20)
+    style: str = Field(default='自然口语', max_length=100)
     audience: str = Field(default='普通读者', max_length=100)
     reference_text: str = Field(default='', max_length=20000)
 
@@ -116,6 +138,10 @@ class PodcastRunResponse(BaseModel):
     audio_error: str | None = None
     audio_voices: dict | None = None
     audio_url: str | None = None
+    batch_id: str | None = None
+    batch_index: int | None = None
+    theme: str = ''
+    format: str = 'podcast'
 
     model_config = {'extra': 'allow'}
 
@@ -140,6 +166,9 @@ def _response(run):
             'audio_status': run.audio_status, 'audio_step': run.audio_step,
             'audio_error': run.audio_error,
             'audio_voices': run.audio_voices,
+            'batch_id': run.batch_id, 'batch_index': run.batch_index,
+            'theme': (run.request or {}).get('theme', ''),
+            'format': (run.request or {}).get('format', 'podcast'),
             'audio_url': f'/api/podcasts/{run.id}/audio?v={run.audio_file}' if run.audio_status == 'completed' and run.audio_file else
                          f'/api/podcasts/{run.id}/audio' if run.audio_status == 'completed' else None}
 
@@ -175,6 +204,96 @@ async def create_podcast(request: PodcastCreate, db: AsyncSession = Depends(get_
     except RedisError:
         raise HTTPException(status_code=503, detail='无法连接任务队列，请检查 Redis 服务。')
     return _response(run)
+
+
+async def _owned_batch(db: AsyncSession, batch_id: str, user: User):
+    runs = (await db.execute(select(PodcastRun).join(Research, PodcastRun.research_id == Research.id)
+        .join(Book, Research.book_id == Book.id).join(BookList, Book.book_list_id == BookList.id)
+        .where(PodcastRun.batch_id == batch_id, BookList.user_id == user.id)
+        .order_by(PodcastRun.batch_index, PodcastRun.id))).scalars().all()
+    if not runs:
+        raise HTTPException(status_code=404, detail='合集批次不存在。')
+    return runs
+
+
+def _batch_summary(batch_id: str, runs):
+    counts = Counter(run.status for run in runs)
+    terminal = sum(counts[s] for s in ('completed', 'needs_revision', 'failed', 'interrupted'))
+    return {'batch_id': batch_id, 'total': len(runs), 'counts': dict(counts),
+            'progress_percent': round(terminal * 100 / len(runs)) if runs else 0,
+            'episodes': [{'run_id': run.id, 'batch_index': run.batch_index,
+                          'theme': (run.request or {}).get('theme', ''),
+                          'hook': (run.request or {}).get('hook', ''),
+                          'status': run.status, 'current_step': run.current_step,
+                          'error_message': run.error_message,
+                          'has_draft': bool(latest_draft(run.result)),
+                          'title': ((run.result or {}).get('publish_pack') or {}).get('title', '')}
+                         for run in runs]}
+
+
+@router.post('/batch')
+async def create_podcast_batch(request: PodcastBatchCreate, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    themes = [ep.theme.strip() for ep in request.episodes]
+    if len(set(themes)) != len(themes):
+        raise HTTPException(status_code=400, detail='合集内主题不能重复。')
+    for _ in request.episodes:
+        check_rate(f'task:podcast:{user.id}', 30, 86400)
+    research = await owned_research(db, request.research_id, user)
+    if research.status != 'completed':
+        raise HTTPException(status_code=400, detail='请等待研究完成后再批量生成。')
+    batch_id = uuid.uuid4().hex
+    try:
+        async with creation_guard(f'podcast:{research.id}'):
+            existing = (await db.execute(select(PodcastRun).where(
+                PodcastRun.research_id == research.id, PodcastRun.status.in_(['queued', 'running']),
+            ).limit(1))).scalar_one_or_none()
+            if existing:
+                raise HTTPException(status_code=409, detail={'message': '这项研究已有进行中的任务，请等它结束再批量生成。', 'run_id': existing.id})
+            runs = []
+            for index, episode in enumerate(request.episodes):
+                run = PodcastRun(research_id=research.id, status='queued',
+                                 batch_id=batch_id, batch_index=index,
+                                 request={'format': request.format, 'speaker_count': request.speaker_count,
+                                          'language': request.language, 'theme': themes[index],
+                                          'hook': episode.hook, 'duration': request.duration,
+                                          'style': request.style, 'audience': request.audience,
+                                          'reference_text': request.reference_text})
+                db.add(run)
+                runs.append(run)
+            await db.commit()
+            for run in runs:
+                await db.refresh(run)
+            enqueued = []
+            try:
+                for run in runs:
+                    enqueue_podcast(run.id)
+                    enqueued.append(run.id)
+            except RedisError:
+                for run in runs:
+                    if run.id not in enqueued:
+                        run.status = 'failed'
+                        run.error_message = '无法连接任务队列，请检查 Redis 服务。'
+                await db.commit()
+                raise HTTPException(status_code=503, detail={'message': '无法连接任务队列，部分集数未排队。',
+                                                              'batch_id': batch_id, 'run_ids': [r.id for r in runs]})
+    except TimeoutError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    except RedisError:
+        raise HTTPException(status_code=503, detail='无法连接任务队列，请检查 Redis 服务。')
+    return _batch_summary(batch_id, runs)
+
+
+@router.get('/batch/{batch_id}')
+async def get_podcast_batch(batch_id: str, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    return _batch_summary(batch_id, await _owned_batch(db, batch_id, user))
+
+
+@router.get('/batch/{batch_id}/export')
+async def export_podcast_batch(batch_id: str, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    runs = await _owned_batch(db, batch_id, user)
+    filename = quote(f'合集-{batch_id[:8]}.zip')
+    return Response(batch_zip(runs), media_type='application/zip',
+                    headers={'Content-Disposition': f"attachment; filename*=UTF-8''{filename}"})
 
 
 @router.get('/research/{research_id}')

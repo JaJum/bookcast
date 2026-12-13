@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { configApi, healthApi, podcastApi, voiceApi } from '../services/api'
-import type { PodcastRun, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
+import type { PodcastRun, PodcastBatch, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
 import VoiceRecorder from './VoiceRecorder'
 
 const voiceKey = (userId: number, role: string) => `podcast_voice_${userId}_${role}`
@@ -31,6 +31,8 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
   const [audioSubmitting, setAudioSubmitting] = useState(false)
   const [audioError, setAudioError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [batch, setBatch] = useState<PodcastBatch | null>(null)
+  const [batchSubmitting, setBatchSubmitting] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -165,6 +167,23 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
     } finally { setLoading(false) }
   }
 
+  const createBatch = async (episodes: Array<{ theme: string; hook?: string }>) => {
+    if (batchSubmitting || !episodes.length) return
+    setBatchSubmitting(true)
+    setError(null)
+    try {
+      setBatch(await podcastApi.createBatch({ research_id: researchId, episodes, format: 'douyin', language, duration: 2, style, audience }))
+    } catch (err: any) {
+      const detail = err.response?.data?.detail
+      setError(typeof detail === 'object' ? detail.message : detail || '批量排队失败，请重试。')
+    } finally { setBatchSubmitting(false) }
+  }
+  useEffect(() => {
+    if (!batch || !batch.episodes.some((ep) => ['queued', 'running'].includes(ep.status))) return
+    const timer = window.setTimeout(() => { podcastApi.getBatch(batch.batch_id).then(setBatch).catch(() => {}) }, 3000)
+    return () => window.clearTimeout(timer)
+  }, [batch])
+
   const result = run?.result
   const pack = result?.publish_pack
   const lastDraft = result?.drafts?.[result.drafts.length - 1]
@@ -212,7 +231,14 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
         {pack.cover_prompt && <p><strong>封面图提示词：</strong>{pack.cover_prompt}</p>}
         {pack.next_episode && <p><strong>下一期推荐：</strong>{pack.next_episode}</p>}
         {!!pack.voice_notes?.length && <p><strong>配音情绪：</strong>{pack.voice_notes.map((v: any) => `「${v.line}」${v.note}`).join('；')}</p>}
-        {!!pack.series_plan?.length && <div><strong>合集连载规划（点主题直接填入）：</strong><div className="flex flex-wrap gap-2 mt-1">{pack.series_plan.map((ep: any, i: number) => <button key={i} type="button" title={ep.hook} onClick={() => setTheme(ep.theme)} className="px-3 py-1 rounded-full border border-rose-400 text-rose-700 hover:bg-rose-950">{ep.theme}</button>)}</div><ul className="list-disc ml-5 mt-1">{pack.series_plan.map((ep: any, i: number) => <li key={i}>{ep.theme}：{ep.hook}</li>)}</ul></div>}
+        {!!pack.series_plan?.length && <div><strong>合集连载规划（点主题直接填入）：</strong><div className="flex flex-wrap gap-2 mt-1">{pack.series_plan.map((ep: any, i: number) => <button key={i} type="button" title={ep.hook} onClick={() => setTheme(ep.theme)} className="px-3 py-1 rounded-full border border-rose-400 text-rose-700 hover:bg-rose-950">{ep.theme}</button>)}</div><ul className="list-disc ml-5 mt-1">{pack.series_plan.map((ep: any, i: number) => <li key={i}>{ep.theme}：{ep.hook}</li>)}</ul>
+        <button type="button" disabled={batchSubmitting} onClick={() => createBatch(pack.series_plan.map((ep: any) => ({ theme: ep.theme, hook: ep.hook })))} className="mt-2 px-4 py-2 rounded bg-gradient-to-r from-rose-600 to-fuchsia-600 text-white font-bold disabled:opacity-50">{batchSubmitting ? '正在排队…' : `一键批量生成合集（${pack.series_plan.length} 集）`}</button></div>}
+        {batch && <div className="border border-rose-800 rounded p-3 mt-2">
+          <div className="flex items-center justify-between"><strong>合集进度 {batch.progress_percent}%</strong>
+          <button type="button" onClick={() => podcastApi.exportBatch(batch.batch_id).catch(() => setError('导出合集失败，请重试。'))} className="px-3 py-1 rounded bg-rose-600 text-white text-xs font-bold">导出整包 zip（文案/字幕/发布包）</button></div>
+          <div className="h-1.5 rounded bg-zinc-800 mt-2"><div className="h-1.5 rounded bg-gradient-to-r from-rose-500 to-cyan-300" style={{ width: `${batch.progress_percent}%` }} /></div>
+          <ul className="mt-2 space-y-1">{batch.episodes.map((ep) => <li key={ep.run_id}>{ep.batch_index + 1}. {ep.theme} — {ep.status === 'completed' ? '✅ 已完成' : ep.status === 'needs_revision' ? '⚠️ 待评审确认' : ep.status === 'failed' ? `❌ 失败：${ep.error_message || ''}` : ep.current_step || '排队中…'}{ep.title ? `《${ep.title}》` : ''}</li>)}</ul>
+        </div>}
         <button type="button" className="mt-2 px-3 py-1 rounded bg-rose-600 text-white" onClick={() => {
           const lines = lastDraft.content.replace(/^[^：\n]{1,6}：/gm, '').split(/(?<=[。！？…])|\n+/).map((s: string) => s.trim()).filter(Boolean)
           let t = 0; const fmt = (s: number) => { const m = Math.floor(s / 60), sec = (s % 60).toFixed(1); return `00:${String(m).padStart(2, '0')}:${sec.padStart(4, '0')}`.replace('.', ',') }

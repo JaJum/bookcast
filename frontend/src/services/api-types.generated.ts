@@ -85,4 +85,8 @@ export interface PodcastRunResponse {
   audio_error: string | null
   audio_voices: Record<string, any> | null
   audio_url: string | null
+  batch_id: string | null
+  batch_index: number | null
+  theme: string
+  format: string
 }

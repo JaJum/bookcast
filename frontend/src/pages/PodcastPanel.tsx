@@ -9,6 +9,7 @@ const presetVoice = (role: string, defaults: VoiceDefaults | null) =>
 
 export default function PodcastPanel({ researchId, userId }: { researchId: number; userId: number }) {
   const [theme, setTheme] = useState('')
+  const [format, setFormat] = useState<'podcast' | 'douyin'>('podcast')
   const [speakerCount, setSpeakerCount] = useState<number | null>(null)
   const [language, setLanguage] = useState<'zh' | 'en'>('zh')
   const [duration, setDuration] = useState(5)
@@ -116,14 +117,14 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
   const busy = loading || !!run && ['queued', 'running'].includes(run.status)
   const submit = async () => {
     if (creating.current) return
-    if (!speakerCount) { setError('请先选择播客人数。'); return }
+    if (format === 'podcast' && !speakerCount) { setError('请先选择播客人数。'); return }
     creating.current = true
     setLoading(true)
     setError(null)
     setAcceptReviewIssues(false)
     setSelectedIssues([])
     try {
-      setRun(await podcastApi.create({ research_id: researchId, speaker_count: speakerCount, language, theme: theme.trim(), duration, style, audience, reference_text: reference }))
+      setRun(await podcastApi.create({ research_id: researchId, format, speaker_count: format === 'douyin' ? 1 : speakerCount!, language, theme: theme.trim(), duration: format === 'douyin' ? 2 : duration, style, audience, reference_text: reference }))
     } catch (err: any) {
       const detail = err.response?.data?.detail
       setError(typeof detail === 'object' ? `${detail.message}（任务 #${detail.run_id}）` : detail || '创建播客任务失败，请重试。')
@@ -169,9 +170,13 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
   const lastReview = result?.reviews?.[result.reviews.length - 1]
   return <div className="bg-white shadow rounded-lg p-6 mb-6">
     <h2 className="text-lg font-semibold text-gray-900">播客文稿</h2>
-    <p className="text-sm text-gray-500 mt-2">选择人数后，由策划、资料研究、撰稿和评审 Agent 生成文稿；未通过时最多修改两轮。评审后可单独配音。</p>
+    <div className="flex gap-2 mt-3">
+      <button onClick={() => setFormat('podcast')} className={`px-4 py-2 rounded ${format === 'podcast' ? 'bg-blue-600 text-white' : 'border border-gray-300 text-gray-700'}`}>播客</button>
+      <button onClick={() => setFormat('douyin')} className={`px-4 py-2 rounded ${format === 'douyin' ? 'bg-rose-600 text-white' : 'border border-gray-300 text-gray-700'}`}>抖音爆款</button>
+    </div>
+    <p className="text-sm text-gray-500 mt-2">{format === 'douyin' ? '抖音爆款：2 分钟单人独白，命运反差高密度文案。主题请聚焦单个人物或事件，例如「罗辑人物传」「古筝行动」。' : '选择人数后，由策划、资料研究、撰稿和评审 Agent 生成文稿；未通过时最多修改两轮。评审后可单独配音。'}</p>
     <div className="grid gap-3 md:grid-cols-2 mt-4">
-      <label className="text-sm">播客人数（必选）<select value={speakerCount ?? ''} onChange={(e) => setSpeakerCount(e.target.value ? Number(e.target.value) : null)} className="mt-1 w-full rounded border px-3 py-2"><option value="">请选择人数</option><option value="1">单人讲述</option><option value="2">双人对谈</option><option value="3">三人圆桌</option><option value="4">四人圆桌</option></select></label>
+      {format === 'podcast' && <label className="text-sm">播客人数（必选）<select value={speakerCount ?? ''} onChange={(e) => setSpeakerCount(e.target.value ? Number(e.target.value) : null)} className="mt-1 w-full rounded border px-3 py-2"><option value="">请选择人数</option><option value="1">单人讲述</option><option value="2">双人对谈</option><option value="3">三人圆桌</option><option value="4">四人圆桌</option></select></label>}
       <label className="text-sm">文稿语言<select value={language} onChange={(e) => setLanguage(e.target.value as 'zh' | 'en')} className="mt-1 w-full rounded border px-3 py-2"><option value="zh">中文</option><option value="en">English</option></select></label>
       <label className="text-sm">播客主题（可留空）<input value={theme} onChange={(e) => setTheme(e.target.value)} maxLength={200} className="mt-1 w-full rounded border px-3 py-2" placeholder="例如：这本书如何描写友情" /></label>
       <label className="text-sm">目标时长（分钟）<input type="number" value={duration} onChange={(e) => setDuration(Number(e.target.value))} min={2} max={20} className="mt-1 w-full rounded border px-3 py-2" /></label>
@@ -180,7 +185,7 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
     </div>
     <label className="block text-sm mt-4">参考文章或笔记（可选，最多 2 万字）<textarea value={reference} onChange={(e) => setReference(e.target.value)} maxLength={20000} rows={3} className="mt-1 w-full rounded border px-3 py-2" placeholder="粘贴你有权使用的文字" /></label>
     <label className="block text-sm text-gray-600 mt-2">或导入 TXT / Markdown：<input type="file" accept=".txt,.md,text/plain,text/markdown" className="ml-2" onChange={async (event) => { const file = event.target.files?.[0]; if (!file) return; const text = await file.text(); if (text.length > 20000) { setError('参考文章超过 2 万字，请精简后再导入。'); return }; setReference(text); setError(null) }} /></label>
-    <button onClick={submit} disabled={busy || !speakerCount || duration < 2 || duration > 20 || !Number.isInteger(duration)} className="mt-4 px-4 py-2 rounded bg-blue-600 text-white disabled:bg-gray-400">{busy ? '正在生成…' : '生成播客稿'}</button>
+    <button onClick={submit} disabled={busy || (format === 'podcast' && !speakerCount) || duration < 2 || duration > 20 || !Number.isInteger(duration)} className="mt-4 px-4 py-2 rounded bg-blue-600 text-white disabled:bg-gray-400">{busy ? '正在生成…' : format === 'douyin' ? '生成抖音爆款文案' : '生成播客稿'}</button>
     {run && <p className="text-sm mt-3 text-gray-600">语言：{run.language === 'en' ? 'English' : '中文'} · 角色：{activeSpeakers.join('、')} · 任务状态：{run.current_step || (run.status === 'queued' ? '等待队列' : run.status)}</p>}
     {run?.status === 'needs_revision' && <p className="text-sm mt-2 text-amber-700">稿件已生成，但未通过事实与格式评审。请选择下方意见修改；确认问题后也可生成试听音频。</p>}
     {(error || run?.error_message) && <p className="text-sm mt-2 text-red-700">{error || run?.error_message}</p>}

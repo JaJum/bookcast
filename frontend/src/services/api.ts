@@ -71,7 +71,7 @@ export const configApi = {
 }
 
 export const podcastApi = {
-  create: async (data: { research_id: number; speaker_count: number; language: 'zh' | 'en'; theme: string; duration: number; style: string; audience: string; reference_text: string }): Promise<PodcastRun> => (await api.post('/podcasts/', data)).data,
+  create: async (data: { research_id: number; format: 'podcast' | 'douyin'; speaker_count: number; language: 'zh' | 'en'; theme: string; duration: number; style: string; audience: string; reference_text: string }): Promise<PodcastRun> => (await api.post('/podcasts/', data)).data,
   get: async (id: number): Promise<PodcastRun> => (await api.get(`/podcasts/${id}`)).data,
   retry: async (id: number): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/retry`)).data,
   revise: async (id: number, reviewIteration: number, issueIndices: number[]): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/revise`, { review_iteration: reviewIteration, issue_indices: issueIndices })).data,

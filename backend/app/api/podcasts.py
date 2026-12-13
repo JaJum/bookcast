@@ -22,6 +22,7 @@ router = APIRouter(prefix='/podcasts', tags=['podcasts'], dependencies=[Depends(
 
 class PodcastCreate(BaseModel):
     research_id: int
+    format: Literal['podcast', 'douyin'] = 'podcast'  # douyin=抖音爆款短视频文案
     speaker_count: int = Field(ge=1, le=4)
     language: Literal['zh', 'en'] = 'zh'
     theme: str = Field(default='', max_length=200)

@@ -198,6 +198,14 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
       {lastReview?.issues?.length ? <div className="bg-amber-50 p-3 rounded text-sm"><strong>评审意见</strong><ul className="space-y-2 mt-2">{lastReview.issues.map((item, i) => <li key={i}>{run.status === 'needs_revision' ? <label className="flex items-start gap-2"><input type="checkbox" checked={selectedIssues.includes(i)} onChange={() => setSelectedIssues((previous) => previous.includes(i) ? previous.filter((index) => index !== i) : [...previous, i])} className="mt-1" /><span>{item}</span></label> : item}</li>)}</ul>{run.status === 'needs_revision' && <><button type="button" onClick={revise} disabled={loading || !selectedIssues.length} className="mt-3 px-4 py-2 rounded bg-blue-600 text-white disabled:bg-gray-400">{loading ? '正在提交修改…' : '按所选意见修改文稿'}</button><p className="text-gray-600 mt-2">保留当前版本，新稿会再次经过评审。</p></>}</div> : null}
       <details className="text-sm border rounded p-3"><summary className="cursor-pointer">策划大纲与证据缺口</summary><p className="mt-2">{result.plan?.premise}</p><ul className="list-disc ml-5 mt-2">{result.plan?.outline?.map((part, i) => <li key={i}>{part.title}（{part.minutes} 分钟）：{part.focus}</li>)}</ul>{result.evidence?.gaps?.map((gap, i) => <p className="text-amber-700 mt-1" key={i}>资料缺口：{gap}</p>)}</details>
       <div className="whitespace-pre-wrap text-gray-800 leading-7 border rounded p-4">{lastDraft.content}</div>
+      {result.publish_pack && <div className="border border-rose-200 bg-rose-50 rounded p-4 text-sm space-y-2">
+        <div className="font-semibold text-rose-700">抖音发布包（直接复制发布）</div>
+        <p><strong>标题：</strong>{result.publish_pack.title}</p>
+        <p><strong>封面大字：</strong>{result.publish_pack.cover_text}</p>
+        <p><strong>简介：</strong>{result.publish_pack.description}</p>
+        <p><strong>话题：</strong>{(result.publish_pack.hashtags || []).map((tag: string) => tag.startsWith('#') ? tag : `#${tag}`).join(' ')}</p>
+        <p><strong>置顶评论：</strong>{result.publish_pack.pinned_comment}</p>
+      </div>}
       {lastReview && <div className="border rounded p-4 space-y-3">
         <strong>分角色配音</strong>
         <p className="text-sm text-gray-500">每位角色单独设置音色；录制后的音色保存在账号中，下次可直接选择。配音会调用 SiliconFlow 语音接口。</p>

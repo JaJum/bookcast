@@ -470,6 +470,21 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
 
     async def finalizer(state):
         await on_step('完成：整理脚本与评审结果')
+        if state.get('format') == 'douyin' and state.get('drafts') and not state.get('publish_pack'):
+            # 发布包：标题/简介/话题/置顶评论/封面大字，生成完直接能发。
+            try:
+                await on_step('抖音爆款：生成发布包（标题/简介/话题/置顶评论）')
+                state['publish_pack'] = await _json_completion(
+                    client,
+                    '你是抖音运营。根据口播稿生成发布包：title 用人物标志台词或命运反差句（20字内）；'
+                    'description 是简介文案，用命运反差句式复述人物一生（150字内）；'
+                    'hashtags 5 个话题标签；pinned_comment 是置顶评论，用争议问题引战引共鸣；'
+                    'cover_text 是封面大字（8字内，最狠的一句）。只输出JSON：'
+                    '{"title":"","description":"","hashtags":[],"pinned_comment":"","cover_text":""}。',
+                    {'book': state['book'], 'theme': state.get('theme'),
+                     'script': state['drafts'][-1]['content']}, max_tokens=1200)
+            except Exception as error:
+                logger.warning('Publish pack failed: %s', type(error).__name__)
         await save_checkpoint('complete', state)
         return state
 

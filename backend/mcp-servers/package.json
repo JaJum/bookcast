@@ -5,5 +5,8 @@
   "dependencies": {
     "@cyanheads/gutenberg-mcp-server": "0.3.4",
     "mcp-open-library": "1.3.0"
+  },
+  "engines": {
+    "node": ">=18 <23"
   }
 }

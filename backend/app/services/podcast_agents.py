@@ -344,7 +344,9 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
         plan = state.get('plan') if isinstance(state.get('plan'), dict) else {}
         outline = plan.get('outline') if isinstance(plan.get('outline'), list) else []
         sections = [item for item in outline if isinstance(item, dict)]
-        if len(sections) <= 1:
+        if len(sections) <= 1 or state.get('format') == 'douyin':
+            # 抖音稿整篇一次写完：分段生成会产生论文式过渡、设问堆积、气口断裂，
+            # 2 分钟稿不需要分段，一气呵成才有命运推进感。
             content = await complete(base_payload, 6000)
         else:
             try:

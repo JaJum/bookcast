@@ -1,3 +1,13 @@
+STYLE_PRESETS = {
+ '毒舌犀利': '语气毒舌犀利、吐槽精准，但不人身攻击；金句带刺。',
+ '温情治愈': '语气温情克制，多生活细节与共情，结尾给人力量。',
+ '悬疑钩子': '悬疑推进，每段留悬念钩子，关键信息延迟揭示。',
+ '热血燃向': '热血燃向，短句爆发，命运抗争感拉满。',
+}
+
+def style_rule(style):
+    return STYLE_PRESETS.get(style or '', style or '')
+
 """Writer 提示词（从 podcast_agents 抽出，行为不变）。"""
 
 

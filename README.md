@@ -108,3 +108,9 @@ AutoGen DiGraph 编排，搜索走 MCP 工具，任务队列 RQ/Redis，前端 R
 - 单期抖音爆款：约 1-3 分钟生成（DeepSeek Flash，关思考写稿+低思考策划/评审）
 - 单期 token 量级：输入数万、输出数千，人民币分级成本
 - 播客长稿：按时长与改稿轮次线性增长
+
+## 容量边界与扩展路径
+当前架构（SQLite + 单机 Redis/RQ）适合个人与小团队（约 ≤10 并发用户、日生成 ≤200 集）。SQLite 写锁是首要瓶颈：多用户同时生成会排队。扩展路径：① 先加 worker 进程数；② 数据库切 Postgres（改 `DATABASE_URL`，Alembic 迁移已就绪）；③ Redis 独立部署 + 多队列分流。超出此规模请勿直接公网开放注册。
+
+## 完整样例
+一集抖音爆款的完整产物（文案+发布包+分镜）见 [docs/sample-episode.md](docs/sample-episode.md)。音频由平台内 CosyVoice 配音生成，克隆仓库后本地生成即可试听。

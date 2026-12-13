@@ -11,7 +11,7 @@ from autogen_core.tools import FunctionTool
 
 from app.services.llm_client import LLMClient
 from app.core.prompt_safety import UNTRUSTED_NOTICE
-from app.services.prompts import _writer_prompt
+from app.services.prompts import _writer_prompt, style_rule
 from app.services.material_searcher import MaterialSearcherService
 from app.services.podcast_audio import script_segments, speaker_labels
 from app.services.research_agents import ResearchAgent
@@ -150,7 +150,7 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                   '"outline":[{"title":"段落","minutes":2,"focus":"重点"}]}。')
         source_briefs = [{'title': x.get('title'), 'summary': (x.get('summary') or x.get('excerpt') or '')[:800]}
                          for x in (state.get('sources') or [])[:10]]
-        plan = await _json_completion(client, prompt, {**{k: state.get(k) for k in ('book', 'theme', 'duration', 'style', 'audience', 'speakers', 'language')}, 'source_briefs': source_briefs})
+        plan = await _json_completion(client, prompt, {**{k: state.get(k) for k in ('book', 'theme', 'duration', 'audience', 'speakers', 'language')}, 'style': style_rule(state.get('style')), 'source_briefs': source_briefs})
         if not isinstance(plan.get('outline'), list) or not plan['outline']:
             raise ValueError('策划大纲无效')
         roles = plan.get('roles')
@@ -244,7 +244,7 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
         language_rule = ('台词正文全部使用自然中文。' if state['language'] == 'zh' else
                          'Write all spoken dialogue in natural English. Keep the Chinese speaker labels exactly as provided in speakers (e.g. 主持人：), and keep citations in [source_id] form; book titles and proper nouns may remain in their original language. Do not translate the speaker labels.')
         prompt = _writer_prompt(role_rule, language_rule, douyin=state.get('format') == 'douyin')
-        base_payload = {**{k: state.get(k) for k in ('book', 'theme', 'duration', 'style', 'audience', 'speakers', 'language', 'plan')},
+        base_payload = {**{k: state.get(k) for k in ('book', 'theme', 'duration', 'audience', 'speakers', 'language', 'plan')}, 'style': style_rule(state.get('style')),
                         'sources': prepare_writer_sources(state.get('sources')),
                         'evidence': state.get('evidence'), 'feedback': state.get('feedback')}
         previous_script = state['drafts'][-1]['content'] if state.get('drafts') else None

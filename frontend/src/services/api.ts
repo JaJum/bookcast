@@ -122,6 +122,11 @@ export const usageApi = {
   runCost: async (runId: number): Promise<{ run_id: number; theme: string; total: UsageTotals; by_kind: Array<{ kind: string } & UsageTotals> }> => (await api.get(`/usage/run/${runId}`)).data,
 }
 
+export type Metrics = { podcasts: { total: number; by_status: Record<string, number>; success_rate: number | null; duration: { count: number; p50_seconds: number | null; p90_seconds: number | null; p99_seconds: number | null }; audio: { by_status: Record<string, number>; success_rate: number | null } }; research: { total: number; by_status: Record<string, number>; success_rate: number | null }; review_scores: Record<string, { count: number; average: number; histogram: Record<string, number> }> }
+export const metricsApi = {
+  get: async (): Promise<Metrics> => (await api.get('/metrics')).data,
+}
+
 export const themeSearchApi = {
   create: async (theme: string, limit: number): Promise<ThemeSearch> => (await api.post('/theme-search/', { theme, limit })).data,
   get: async (id: number): Promise<ThemeSearch> => (await api.get(`/theme-search/${id}`)).data,

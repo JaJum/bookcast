@@ -24,6 +24,7 @@ from app.api.theme_search import router as theme_search_router
 from app.api.auth import router as auth_router
 from app.api.voices import router as voices_router
 from app.api.usage import router as usage_router
+from app.api.metrics import router as metrics_router
 from app.core.auth import require_same_origin
 
 
@@ -69,6 +70,7 @@ app.include_router(theme_search_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
 app.include_router(voices_router, prefix="/api")
 app.include_router(usage_router, prefix="/api")
+app.include_router(metrics_router)
 
 
 @app.get("/")

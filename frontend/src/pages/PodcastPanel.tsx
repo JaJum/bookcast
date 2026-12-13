@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { configApi, healthApi, podcastApi, usageApi, voiceApi } from '../services/api'
-import type { PodcastRun, PodcastBatch, HistoryItem, PerformanceSummary, StoryboardRow, UsageSummary, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
+import { configApi, healthApi, metricsApi, podcastApi, usageApi, voiceApi } from '../services/api'
+import type { PodcastRun, PodcastBatch, HistoryItem, PerformanceSummary, Metrics, StoryboardRow, UsageSummary, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
 import VoiceRecorder from './VoiceRecorder'
 
 const voiceKey = (userId: number, role: string) => `podcast_voice_${userId}_${role}`
@@ -45,6 +45,8 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
   useEffect(loadPerfSummary, [history.length])
   const [usage, setUsage] = useState<UsageSummary | null>(null)
   useEffect(() => { usageApi.summary().then(setUsage).catch(() => {}) }, [history.length, run?.status, run?.audio_status])
+  const [metrics, setMetrics] = useState<Metrics | null>(null)
+  useEffect(() => { metricsApi.get().then(setMetrics).catch(() => {}) }, [history.length, run?.status, run?.audio_status])
 
   useEffect(() => {
     let active = true
@@ -315,6 +317,10 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
         <strong>成本核算</strong>（估算，单价可在后端 .env 调整）：累计 ¥{usage.total.est_cost_cny.toFixed(4)} · {usage.total.calls} 次调用 · {usage.total.total_tokens} tokens
         <p className="text-gray-600 mt-1">{usage.by_kind.map((k) => `${k.kind === 'llm' ? 'LLM' : k.kind === 'tts' ? 'TTS 配音' : '搜索'} ¥${k.est_cost_cny.toFixed(4)}（${k.calls} 次${k.kind === 'llm' ? `，${k.total_tokens} tokens` : k.kind === 'tts' ? `，${k.units} 字` : `，${k.units} 次查询`}）`).join(' · ')}</p>
         {!!usage.by_run.length && <ul className="mt-1 space-y-1">{usage.by_run.slice(0, 10).map((r) => <li key={r.run_id}>单集成本：{r.theme || `稿件 #${r.run_id}`} ¥{r.est_cost_cny.toFixed(4)}（{r.calls} 次调用，{r.total_tokens} tokens）</li>)}</ul>}
+      </div>}
+      {metrics && metrics.podcasts.total > 0 && <div className="border rounded p-3 mt-2 text-sm bg-gray-50">
+        <strong>运行指标</strong>：稿件 {metrics.podcasts.total} 集 · 成功率 {metrics.podcasts.success_rate != null ? `${Math.round(metrics.podcasts.success_rate * 100)}%` : '—'} · 耗时 p50 {metrics.podcasts.duration.p50_seconds ?? '—'}s / p90 {metrics.podcasts.duration.p90_seconds ?? '—'}s · 配音成功率 {metrics.podcasts.audio.success_rate != null ? `${Math.round(metrics.podcasts.audio.success_rate * 100)}%` : '—'} · 研究成功率 {metrics.research.success_rate != null ? `${Math.round(metrics.research.success_rate * 100)}%` : '—'}
+        {!!Object.keys(metrics.review_scores).length && <p className="text-gray-600 mt-1">评审分分布：{Object.entries(metrics.review_scores).map(([name, d]) => `${name} 均分 ${d.average}/5（${Object.entries(d.histogram).filter(([, n]) => n > 0).map(([score, n]) => `${score}分×${n}`).join('、')}）`).join(' · ')}</p>}
       </div>}
       {!history.length && <p className="text-sm text-gray-500 mt-2">暂无稿件，生成后会自动归档到这里，刷新不丢失。</p>}
       <ul className="mt-2 space-y-2 text-sm">{history.map((item) => <li key={item.id} className="border rounded p-3">

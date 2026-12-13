@@ -20,6 +20,7 @@ export default function ResearchPage({ userId }: { userId: number }) {
   const [loading, setLoading] = useState(false)
   const creating = useRef(false)
   const [error, setError] = useState<string | null>(null)
+  const [showAllSources, setShowAllSources] = useState(false)
 
   // Create research form
   const [themes, setThemes] = useState<string>(() => searchParams.get('theme') || '')
@@ -72,7 +73,7 @@ export default function ResearchPage({ userId }: { userId: number }) {
     const poll = async () => {
       try {
         const value = await researchApi.getResearch(currentResearch.id)
-        if (active) setCurrentResearch(value)
+        if (active) setCurrentResearch((prev) => JSON.stringify(prev) === JSON.stringify(value) ? prev : value)
       } catch { /* health check below explains the failure */ }
       const issue = await healthApi.checkQueue('research')
       if (active) { setError(issue); timer = window.setTimeout(poll, 3000) }
@@ -506,7 +507,7 @@ export default function ResearchPage({ userId }: { userId: number }) {
                 来源资料（{currentResearch.sources.length}）
               </h2>
               <div className="space-y-4">
-                {currentResearch.sources.map((source) => (
+                {(showAllSources ? currentResearch.sources : currentResearch.sources.slice(0, 10)).map((source) => (
                   <div
                     key={source.id}
                     className="border border-gray-200 rounded-lg p-4"
@@ -594,6 +595,11 @@ export default function ResearchPage({ userId }: { userId: number }) {
                   </div>
                 ))}
               </div>
+              {currentResearch.sources.length > 10 && (
+                <button className="mt-4 text-sm text-blue-600 hover:underline" onClick={() => setShowAllSources((v) => !v)}>
+                  {showAllSources ? '收起来源' : `展开全部 ${currentResearch.sources.length} 条来源`}
+                </button>
+              )}
             </div>
           )}
 

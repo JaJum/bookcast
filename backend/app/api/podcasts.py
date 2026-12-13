@@ -32,6 +32,51 @@ class PodcastCreate(BaseModel):
     reference_text: str = Field(default='', max_length=20000)
 
 
+class PublishPack(BaseModel):
+    title: str = ''
+    cover_text: str = ''
+    description: str = ''
+    hashtags: list[str] = []
+    pinned_comment: str = ''
+    cover_prompt: str = ''
+    voice_notes: list[dict] = []
+    next_episode: str = ''
+    series_plan: list[dict] = []
+
+    model_config = {'extra': 'allow'}
+
+
+class PodcastResult(BaseModel):
+    plan: dict = {}
+    evidence: dict = {}
+    warnings: list[str] = []
+    drafts: list[dict] = []
+    reviews: list[dict] = []
+    sources: list[dict] = []
+    publish_pack: PublishPack | None = None
+
+    model_config = {'extra': 'allow'}
+
+
+class PodcastRunResponse(BaseModel):
+    id: int
+    research_id: int
+    status: str
+    language: str = 'zh'
+    speaker_count: int
+    speakers: list[str]
+    current_step: str | None = None
+    error_message: str | None = None
+    result: PodcastResult | None = None
+    audio_status: str | None = None
+    audio_step: str | None = None
+    audio_error: str | None = None
+    audio_voices: dict | None = None
+    audio_url: str | None = None
+
+    model_config = {'extra': 'allow'}
+
+
 class PodcastAudioCreate(BaseModel):
     voices: dict[str, str]
     accept_review_issues: bool = False
@@ -56,7 +101,7 @@ def _response(run):
                          f'/api/podcasts/{run.id}/audio' if run.audio_status == 'completed' else None}
 
 
-@router.post('/')
+@router.post('/', response_model=PodcastRunResponse)
 async def create_podcast(request: PodcastCreate, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
     research = await owned_research(db, request.research_id, user)
     if not research:
@@ -95,7 +140,7 @@ async def latest_podcast(research_id: int, db: AsyncSession = Depends(get_db), u
     return _response(run) if run else None
 
 
-@router.post('/{run_id}/retry')
+@router.post('/{run_id}/retry', response_model=PodcastRunResponse)
 async def retry_podcast(run_id: int, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
     run = await owned_podcast(db, run_id, user)
     if not run:

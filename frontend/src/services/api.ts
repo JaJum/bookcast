@@ -1,4 +1,5 @@
 import axios from 'axios'
+import type { PodcastRunResponse } from './api-types.generated'
 import type {
   BookList,
   Book,
@@ -6,13 +7,7 @@ import type {
   CreateResearchRequest,
 } from '../types'
 
-export type PodcastRun = {
-  id: number; research_id: number; status: 'queued' | 'running' | 'completed' | 'needs_revision' | 'failed';
-  speaker_count: number; speakers: string[]; language: 'zh' | 'en';
-  current_step: string | null; error_message: string | null;
-  audio_status: 'queued' | 'running' | 'completed' | 'failed' | null; audio_step: string | null; audio_error: string | null; audio_url: string | null; audio_voices: Record<string, string> | null;
-  result: null | { plan: { premise: string; outline: Array<{ title: string; minutes: number; focus: string }> }; evidence: { gaps: string[] }; warnings: string[]; drafts: Array<{ iteration: number; content: string }>; reviews: Array<{ iteration: number; approved: boolean; issues: string[]; summary: string; estimated_minutes: number; scores?: Record<string, number> }>; sources: Array<{ source_id: number; title: string; url: string; source_type: string }>; publish_pack?: any }
-}
+export type PodcastRun = PodcastRunResponse
 
 export type ThemeSearch = {
   id: number; theme: string; status: 'queued' | 'running' | 'completed' | 'failed';

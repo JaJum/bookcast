@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / 'backend'))
 from app.main import app  # noqa: E402
 
-SCHEMAS = ['PodcastCreate', 'PublishPack', 'PodcastResult', 'PodcastRunResponse']
+SCHEMAS = ['PodcastCreate', 'PublishPack', 'OutlinePart', 'PodcastPlan', 'PodcastDraft', 'PodcastReview', 'PodcastSource', 'PodcastResult', 'PodcastRunResponse']
 
 
 def ts_type(schema):
@@ -18,6 +18,8 @@ def ts_type(schema):
         return schema['$ref'].split('/')[-1]
     if 'anyOf' in schema:
         return ' | '.join(ts_type(s) for s in schema['anyOf'])
+    if 'enum' in schema:
+        return ' | '.join(repr(v).replace(chr(39), chr(34)) for v in schema['enum'])
     kind = schema.get('type')
     if kind == 'array':
         return f"Array<{ts_type(schema.get('items', {}))}>"

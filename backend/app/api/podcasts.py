@@ -47,13 +47,50 @@ class PublishPack(BaseModel):
     model_config = {'extra': 'allow'}
 
 
+class OutlinePart(BaseModel):
+    title: str = ''
+    minutes: float = 0
+    focus: str = ''
+    model_config = {'extra': 'allow'}
+
+
+class PodcastPlan(BaseModel):
+    premise: str = ''
+    outline: list[OutlinePart] = []
+    model_config = {'extra': 'allow'}
+
+
+class PodcastDraft(BaseModel):
+    iteration: int = 0
+    content: str = ''
+    model_config = {'extra': 'allow'}
+
+
+class PodcastReview(BaseModel):
+    iteration: int = 0
+    approved: bool = False
+    issues: list[str] = []
+    summary: str = ''
+    estimated_minutes: float = 0
+    scores: dict[str, float] = {}
+    model_config = {'extra': 'allow'}
+
+
+class PodcastSource(BaseModel):
+    source_id: int = 0
+    title: str = ''
+    url: str = ''
+    source_type: str = ''
+    model_config = {'extra': 'allow'}
+
+
 class PodcastResult(BaseModel):
-    plan: dict = {}
+    plan: PodcastPlan = PodcastPlan()
     evidence: dict = {}
     warnings: list[str] = []
-    drafts: list[dict] = []
-    reviews: list[dict] = []
-    sources: list[dict] = []
+    drafts: list[PodcastDraft] = []
+    reviews: list[PodcastReview] = []
+    sources: list[PodcastSource] = []
     publish_pack: PublishPack | None = None
 
     model_config = {'extra': 'allow'}
@@ -63,7 +100,7 @@ class PodcastRunResponse(BaseModel):
     id: int
     research_id: int
     status: str
-    language: str = 'zh'
+    language: Literal['zh', 'en'] = 'zh'
     speaker_count: int
     speakers: list[str]
     current_step: str | None = None

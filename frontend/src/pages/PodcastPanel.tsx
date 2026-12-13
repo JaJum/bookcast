@@ -166,6 +166,7 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
   }
 
   const result = run?.result
+  const pack = result?.publish_pack
   const lastDraft = result?.drafts?.[result.drafts.length - 1]
   const lastReview = result?.reviews?.[result.reviews.length - 1]
   return <div className={format === 'douyin' ? 'bg-zinc-950 text-zinc-100 shadow-2xl rounded-2xl p-6 mb-6 border border-rose-900/50 [&_input]:bg-zinc-900 [&_input]:text-zinc-100 [&_input]:border-zinc-700 [&_select]:bg-zinc-900 [&_select]:text-zinc-100 [&_select]:border-zinc-700 [&_textarea]:bg-zinc-900 [&_textarea]:text-zinc-100 [&_textarea]:border-zinc-700 [&_.bg-rose-50]:bg-zinc-900 [&_.bg-amber-50]:bg-zinc-900 [&_.bg-gray-50]:bg-zinc-900 [&_.text-gray-800]:text-zinc-100 [&_.text-gray-600]:text-zinc-400 [&_.text-gray-500]:text-zinc-400 [&_.text-amber-700]:text-amber-300 [&_.text-amber-800]:text-amber-300 [&_.text-red-700]:text-red-400 [&_.text-green-700]:text-green-400 [&_.text-rose-700]:text-rose-300 [&_.text-blue-700]:text-blue-400 [&_.text-blue-600]:text-blue-400' : 'bg-white shadow rounded-lg p-6 mb-6'}>
@@ -200,18 +201,18 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
       <div className="flex items-center gap-2"><span className="text-xs px-2 py-1 rounded-full bg-zinc-900 text-zinc-200">正文 {lastDraft.content.replace(/主持人：/g, '').length} 字 · 约 {lastReview?.estimated_minutes ?? '—'} 分钟</span>
       <button type="button" onClick={() => navigator.clipboard?.writeText(lastDraft.content.replace(/^主持人：/gm, ''))} className="px-3 py-1 rounded-full bg-gradient-to-r from-rose-600 to-fuchsia-600 text-white text-xs font-bold">一键复制口播稿（去角色标签）</button></div>
       <div className="whitespace-pre-wrap text-gray-800 leading-7 border rounded p-4">{lastDraft.content}</div>
-      {result.publish_pack && <div className="border border-rose-200 bg-rose-50 rounded p-4 text-sm space-y-2">
+      {pack && <div className="border border-rose-200 bg-rose-50 rounded p-4 text-sm space-y-2">
         <div className="flex items-center justify-between"><div className="font-semibold text-rose-700">抖音发布包（直接复制发布）</div>
-        <button type="button" onClick={() => navigator.clipboard?.writeText(`${result.publish_pack.title}\n${result.publish_pack.description}\n${(result.publish_pack.hashtags || []).map((tag: string) => tag.startsWith('#') ? tag : `#${tag}`).join(' ')}`)} className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-bold">一键复制标题+简介+话题</button></div>
-        <p><strong>标题：</strong>{result.publish_pack.title}</p>
-        <p><strong>封面大字：</strong>{result.publish_pack.cover_text}</p>
-        <p><strong>简介：</strong>{result.publish_pack.description}</p>
-        <p><strong>话题：</strong>{(result.publish_pack.hashtags || []).map((tag: string) => tag.startsWith('#') ? tag : `#${tag}`).join(' ')}</p>
-        <p><strong>置顶评论：</strong>{result.publish_pack.pinned_comment}</p>
-        {result.publish_pack.cover_prompt && <p><strong>封面图提示词：</strong>{result.publish_pack.cover_prompt}</p>}
-        {result.publish_pack.next_episode && <p><strong>下一期推荐：</strong>{result.publish_pack.next_episode}</p>}
-        {!!result.publish_pack.voice_notes?.length && <p><strong>配音情绪：</strong>{result.publish_pack.voice_notes.map((v: any) => `「${v.line}」${v.note}`).join('；')}</p>}
-        {!!result.publish_pack.series_plan?.length && <div><strong>合集连载规划（点主题直接填入）：</strong><div className="flex flex-wrap gap-2 mt-1">{result.publish_pack.series_plan.map((ep: any, i: number) => <button key={i} type="button" title={ep.hook} onClick={() => setTheme(ep.theme)} className="px-3 py-1 rounded-full border border-rose-400 text-rose-700 hover:bg-rose-950">{ep.theme}</button>)}</div><ul className="list-disc ml-5 mt-1">{result.publish_pack.series_plan.map((ep: any, i: number) => <li key={i}>{ep.theme}：{ep.hook}</li>)}</ul></div>}
+        <button type="button" onClick={() => navigator.clipboard?.writeText(`${pack.title}\n${pack.description}\n${(pack.hashtags || []).map((tag: string) => tag.startsWith('#') ? tag : `#${tag}`).join(' ')}`)} className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-bold">一键复制标题+简介+话题</button></div>
+        <p><strong>标题：</strong>{pack.title}</p>
+        <p><strong>封面大字：</strong>{pack.cover_text}</p>
+        <p><strong>简介：</strong>{pack.description}</p>
+        <p><strong>话题：</strong>{(pack.hashtags || []).map((tag: string) => tag.startsWith('#') ? tag : `#${tag}`).join(' ')}</p>
+        <p><strong>置顶评论：</strong>{pack.pinned_comment}</p>
+        {pack.cover_prompt && <p><strong>封面图提示词：</strong>{pack.cover_prompt}</p>}
+        {pack.next_episode && <p><strong>下一期推荐：</strong>{pack.next_episode}</p>}
+        {!!pack.voice_notes?.length && <p><strong>配音情绪：</strong>{pack.voice_notes.map((v: any) => `「${v.line}」${v.note}`).join('；')}</p>}
+        {!!pack.series_plan?.length && <div><strong>合集连载规划（点主题直接填入）：</strong><div className="flex flex-wrap gap-2 mt-1">{pack.series_plan.map((ep: any, i: number) => <button key={i} type="button" title={ep.hook} onClick={() => setTheme(ep.theme)} className="px-3 py-1 rounded-full border border-rose-400 text-rose-700 hover:bg-rose-950">{ep.theme}</button>)}</div><ul className="list-disc ml-5 mt-1">{pack.series_plan.map((ep: any, i: number) => <li key={i}>{ep.theme}：{ep.hook}</li>)}</ul></div>}
         <button type="button" className="mt-2 px-3 py-1 rounded bg-rose-600 text-white" onClick={() => {
           const lines = lastDraft.content.replace(/^[^：\n]{1,6}：/gm, '').split(/(?<=[。！？…])|\n+/).map((s: string) => s.trim()).filter(Boolean)
           let t = 0; const fmt = (s: number) => { const m = Math.floor(s / 60), sec = (s % 60).toFixed(1); return `00:${String(m).padStart(2, '0')}:${sec.padStart(4, '0')}`.replace('.', ',') }

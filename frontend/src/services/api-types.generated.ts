@@ -2,9 +2,9 @@
 
 export interface PodcastCreate {
   research_id: number
-  format?: string
+  format?: "podcast" | "douyin"
   speaker_count: number
-  language?: string
+  language?: "zh" | "en"
   theme?: string
   duration?: number
   style?: string
@@ -24,13 +24,45 @@ export interface PublishPack {
   series_plan: Array<Record<string, any>>
 }
 
+export interface OutlinePart {
+  title: string
+  minutes: number
+  focus: string
+}
+
+export interface PodcastPlan {
+  premise: string
+  outline: Array<OutlinePart>
+}
+
+export interface PodcastDraft {
+  iteration: number
+  content: string
+}
+
+export interface PodcastReview {
+  iteration: number
+  approved: boolean
+  issues: Array<string>
+  summary: string
+  estimated_minutes: number
+  scores: Record<string, number>
+}
+
+export interface PodcastSource {
+  source_id: number
+  title: string
+  url: string
+  source_type: string
+}
+
 export interface PodcastResult {
-  plan: Record<string, any>
+  plan: PodcastPlan
   evidence: Record<string, any>
   warnings: Array<string>
-  drafts: Array<Record<string, any>>
-  reviews: Array<Record<string, any>>
-  sources: Array<Record<string, any>>
+  drafts: Array<PodcastDraft>
+  reviews: Array<PodcastReview>
+  sources: Array<PodcastSource>
   publish_pack: PublishPack | null
 }
 
@@ -38,7 +70,7 @@ export interface PodcastRunResponse {
   id: number
   research_id: number
   status: string
-  language: string
+  language: "zh" | "en"
   speaker_count: number
   speakers: Array<string>
   current_step: string | null

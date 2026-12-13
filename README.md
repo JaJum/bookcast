@@ -15,6 +15,8 @@
 
 </div>
 
+## 整体架构
+
 ![播客架构图](docs/architecture-podcast.svg)
 
 ![抖音爆款架构图](docs/architecture.svg)
@@ -91,7 +93,6 @@ cd frontend && npm run build
 ## 说明
 本项目源于与同学合作的校企合作项目，现为独立维护版本，重点发展抖音爆款栏目。
 
-## 架构
 
 
 AutoGen DiGraph 编排，搜索走 MCP 工具，任务队列 RQ/Redis，前端 React+TS。

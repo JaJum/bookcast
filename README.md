@@ -114,3 +114,6 @@ AutoGen DiGraph 编排，搜索走 MCP 工具，任务队列 RQ/Redis，前端 R
 
 ## 完整样例
 一集抖音爆款的完整产物（文案+发布包+分镜）见 [docs/sample-episode.md](docs/sample-episode.md)。音频由平台内 CosyVoice 配音生成，克隆仓库后本地生成即可试听。
+
+
+> 安全残余：资料抓取已做 SSRF 校验（#10），DNS rebinding 的 TOCTOU 窗口未完全消除，公网部署建议出站防火墙兜底。

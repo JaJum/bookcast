@@ -676,3 +676,26 @@ async def get_podcast_audio(run_id: int, db: AsyncSession = Depends(get_db), use
     if not path.is_file():
         raise HTTPException(status_code=404, detail='音频文件不存在。')
     return FileResponse(path, media_type='audio/wav', filename=path.name, content_disposition_type='inline')
+
+
+@router.delete('/{run_id}')
+async def delete_podcast(run_id: int, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    run = await owned_podcast(db, run_id, user)
+    if run.status in ('queued', 'running'):
+        raise HTTPException(status_code=409, detail='进行中的任务不能删除，先取消批次或等完成。')
+    await db.delete(run); await db.commit()
+    return {'deleted': run_id}
+
+@router.post('/batch/{batch_id}/cancel')
+async def cancel_batch(batch_id: str, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    runs = (await db.execute(select(PodcastRun).where(PodcastRun.batch_id == batch_id))).scalars().all()
+    cancelled = 0
+    for run in runs:
+        try:
+            await owned_podcast(db, run.id, user)
+        except HTTPException:
+            continue
+        if run.status == 'queued':
+            run.status = 'cancelled'; cancelled += 1
+    await db.commit()
+    return {'batch_id': batch_id, 'cancelled': cancelled}

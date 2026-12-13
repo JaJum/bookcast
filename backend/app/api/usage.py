@@ -50,7 +50,8 @@ async def usage_summary(db: AsyncSession = Depends(get_db),
         themes = {run.id: (run.request or {}).get('theme', '') for run in runs}
     by_run = [{'run_id': run_id, 'theme': themes.get(run_id, ''), **_totals(row)}
               for run_id, *row in run_rows]
-    return {'total': total, 'by_kind': by_kind, 'by_model': by_model, 'by_run': by_run,
+    budget = getattr(settings, 'DAILY_BUDGET_CNY', 10.0)
+    return {'budget_cny': budget, 'over_budget': total['est_cost_cny'] > budget, 'total': total, 'by_kind': by_kind, 'by_model': by_model, 'by_run': by_run,
             'pricing_cny': {
                 'llm_input_per_1k': settings.LLM_PRICE_INPUT_PER_1K_CNY,
                 'llm_output_per_1k': settings.LLM_PRICE_OUTPUT_PER_1K_CNY,

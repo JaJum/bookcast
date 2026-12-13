@@ -154,7 +154,7 @@ def build_storyboard(content: str, theme: str = '', book_title: str = '') -> lis
             'visual': f'{visual}；画面内容呼应口播：「{line[:40]}」',
             'image_prompt': (f'{subject}, {shot}, cinematic still illustrating: {line[:80]}, '
                              'vertical 9:16 composition, dramatic lighting, '
-                             'rich detail, no text, no watermark'),
+                             f"{['low angle','over-shoulder','silhouette','aerial view','close detail'][index % 5]}, rich detail, no text, no watermark"),
         })
         start += duration
     return rows

@@ -59,6 +59,7 @@ class Settings(BaseSettings):
     WRITER_PRICE_INPUT_PER_1K_CNY: float = 0.0  # 0 = 沿用 LLM 单价
     WRITER_PRICE_OUTPUT_PER_1K_CNY: float = 0.0
     TTS_PRICE_PER_10K_CHARS_CNY: float = 0.5
+    DAILY_BUDGET_CNY: float = 10.0
     SEARCH_PRICE_PER_QUERY_CNY: float = 0.05
 
     # Search settings

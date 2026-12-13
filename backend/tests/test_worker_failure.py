@@ -43,3 +43,10 @@ def test_rq_failure_marks_domain_task_failed():
         await engine.dispose()
 
     asyncio.run(verify())
+
+
+def test_windows_worker_uses_timer_death_penalty():
+    from rq.timeouts import TimerDeathPenalty, UnixSignalDeathPenalty
+    from worker import WindowsWorker
+    assert WindowsWorker.death_penalty_class is TimerDeathPenalty
+    assert WindowsWorker.death_penalty_class is not UnixSignalDeathPenalty

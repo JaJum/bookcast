@@ -14,6 +14,13 @@ import logging
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from redis import Redis
 from rq import Worker, SimpleWorker
+from rq.timeouts import TimerDeathPenalty
+
+
+class WindowsWorker(SimpleWorker):
+    """SimpleWorker still defaults to UnixSignalDeathPenalty (SIGALRM),
+    which does not exist on Windows; use the thread-timer penalty there."""
+    death_penalty_class = TimerDeathPenalty
 
 from app.core.config import settings
 from app.core.database import engine
@@ -49,7 +56,10 @@ def mark_failed_job(job, exc_type, exc_value, traceback):
             row = await db.get(model, job.args[0])
             if row and getattr(row, status_field) in ('queued', 'running'):
                 setattr(row, status_field, 'failed')
-                setattr(row, error_field, '后台任务超时或意外终止，请检查服务日志后重试。')
+                infra = exc_type is not None and ('SIGALRM' in str(exc_value) or 'death_penalty' in str(exc_value))
+                setattr(row, error_field,
+                        'Worker 超时机制错误（基础设施问题，非任务本身失败），请检查 Worker 日志。' if infra
+                        else '后台任务超时或意外终止，请检查服务日志后重试。')
                 await db.commit()
 
     try:
@@ -71,7 +81,7 @@ def main():
     worker_conn = Redis.from_url(settings.REDIS_URL, protocol=2, socket_connect_timeout=2)
 
     # Create and start worker
-    worker_class = SimpleWorker if sys.platform == "win32" else Worker
+    worker_class = WindowsWorker if sys.platform == "win32" else Worker
     worker = worker_class(
         [queue],
         connection=worker_conn,

@@ -45,15 +45,7 @@
 
 ## 架构
 
-```mermaid
-flowchart LR
-    A[主题/人物] --> B[策划 Planner]
-    B --> C[研究 Researcher<br/>搜索+证据筛选]
-    C --> D[撰稿 Writer]
-    D --> E[评审 Critic<br/>爆款打分]
-    E -->|不通过| D
-    E -->|通过| F[发布包+配音+字幕]
-```
+![架构图](docs/architecture.svg)
 
 AutoGen DiGraph 编排，搜索走 MCP 工具，任务队列 RQ/Redis，前端 React+TS。
 

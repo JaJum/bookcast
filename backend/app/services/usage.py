@@ -69,5 +69,4 @@ async def record_usage(kind, *, model='', prompt_tokens=0, completion_tokens=0,
             ))
             await db.commit()
     except Exception:  # noqa: BLE001 - bookkeeping must not break generation
-        logger.warning('usage recording failed (kind=%s model=%s)', kind, model,
-                       exc_info=True)
+        logger.warning('usage recording failed (kind=%s model=%s): table missing? run alembic upgrade head', kind, model)

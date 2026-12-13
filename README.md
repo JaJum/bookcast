@@ -15,6 +15,10 @@
 
 </div>
 
+![播客架构图](docs/architecture-podcast.svg)
+
+![抖音爆款架构图](docs/architecture.svg)
+
 
 多 Agent 播客与抖音爆款文案生成平台：从主题找书、资料研究，到文稿生成、评审、配音、发布包，一条链路走完。
 
@@ -89,9 +93,6 @@ cd frontend && npm run build
 
 ## 架构
 
-![抖音爆款架构图](docs/architecture.svg)
-
-![播客架构图](docs/architecture-podcast.svg)
 
 AutoGen DiGraph 编排，搜索走 MCP 工具，任务队列 RQ/Redis，前端 React+TS。
 

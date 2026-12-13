@@ -56,4 +56,3 @@ backend/generated_audio/
 .coverage
 htmlcov/
 .pytest_cache/
-.github/workflows/

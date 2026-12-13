@@ -7,6 +7,7 @@ from typing import Literal
 import logging
 from typing import List, Dict, Any, Optional
 from app.core.config import settings
+from app.core.prompt_safety import UNTRUSTED_NOTICE, wrap_untrusted
 from app.services.review_pipeline import parse_model_json
 
 
@@ -122,7 +123,7 @@ class LLMClient:
         desc_info = f"\n\nBook description: {book_description}" if book_description else ""
 
         search_context = "\n\n".join([
-            f"Source {i+1} ({result.get('title', 'Untitled')}), URL: {result.get('url', '')}:\n{result.get('content', '')[:500]}"
+            f"Source {i+1} ({result.get('title', 'Untitled')}), URL: {result.get('url', '')}:\n{wrap_untrusted(result.get('content', ''), 500)}"
             for i, result in enumerate(search_results[:5])
         ])
 
@@ -156,7 +157,7 @@ Respond in JSON format:
 }}"""
 
         messages = [
-            {"role": "system", "content": "You are a literary research assistant analyzing book themes based on evidence."},
+            {"role": "system", "content": "You are a literary research assistant analyzing book themes based on evidence. " + UNTRUSTED_NOTICE},
             {"role": "user", "content": prompt}
         ]
 
@@ -165,7 +166,15 @@ Respond in JSON format:
         # Parse JSON response
         try:
             result = parse_model_json(response)
-            return result if isinstance(result, dict) else {}
+            if not isinstance(result, dict):
+                return {}
+            if result.get('status') not in ('candidate', 'pending', 'no_evidence'):
+                result['status'] = 'pending'
+            indices = result.get('source_indices')
+            result['source_indices'] = [i for i in indices if isinstance(i, int)
+                                        and not isinstance(i, bool)
+                                        and 0 <= i < len(search_results)] if isinstance(indices, list) else []
+            return result
         except (ValueError, TypeError):
             # Fallback if LLM doesn't return valid JSON
             return {
@@ -203,7 +212,7 @@ Target book: "{book_title}"{author_info}
 Source title: {source_title}
 Source URL: {source_url}
 Content (first 2000 chars):
-{content[:2000]}
+{wrap_untrusted(content, 2000)}
 
 Tasks:
 1. Verify this source is about the TARGET BOOK, not:
@@ -236,7 +245,7 @@ Respond in JSON:
 }}"""
 
         messages = [
-            {"role": "system", "content": "You are a research librarian classifying source materials."},
+            {"role": "system", "content": "You are a research librarian classifying source materials. " + UNTRUSTED_NOTICE},
             {"role": "user", "content": prompt}
         ]
 

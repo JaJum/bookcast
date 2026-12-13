@@ -10,6 +10,7 @@ from autogen_core import CancellationToken, SingleThreadedAgentRuntime
 from autogen_core.tools import FunctionTool
 
 from app.services.llm_client import LLMClient
+from app.core.prompt_safety import UNTRUSTED_NOTICE
 from app.services.prompts import _writer_prompt
 from app.services.material_searcher import MaterialSearcherService
 from app.services.podcast_audio import script_segments, speaker_labels
@@ -78,7 +79,7 @@ async def _json_completion(client, prompt, payload, max_tokens=1800, thinking='l
     for _ in range(3):
         try:
             response = await asyncio.wait_for(client.chat_completion([
-                {"role": "system", "content": prompt},
+                {"role": "system", "content": prompt + UNTRUSTED_NOTICE},
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
             ], temperature=0.2, max_tokens=budget, thinking=thinking, json_mode=True), timeout=120)
             data = parse_model_json(response)
@@ -258,7 +259,7 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
             budget = max_tokens
             for attempt in range(3):
                 content = await asyncio.wait_for(writer_client.chat_completion([
-                    {'role': 'system', 'content': prompt},
+                    {'role': 'system', 'content': prompt + UNTRUSTED_NOTICE},
                     {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)},
                 ], temperature=0.7, max_tokens=budget), timeout=180)
                 if isinstance(content, str) and content.strip():

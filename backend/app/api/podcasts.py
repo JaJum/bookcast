@@ -84,9 +84,14 @@ class PodcastSource(BaseModel):
     model_config = {'extra': 'allow'}
 
 
+class PodcastEvidence(BaseModel):
+    gaps: list[str] = []
+    model_config = {'extra': 'allow'}
+
+
 class PodcastResult(BaseModel):
     plan: PodcastPlan = PodcastPlan()
-    evidence: dict = {}
+    evidence: PodcastEvidence = PodcastEvidence()
     warnings: list[str] = []
     drafts: list[PodcastDraft] = []
     reviews: list[PodcastReview] = []

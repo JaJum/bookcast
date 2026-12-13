@@ -56,9 +56,13 @@ export interface PodcastSource {
   source_type: string
 }
 
+export interface PodcastEvidence {
+  gaps: Array<string>
+}
+
 export interface PodcastResult {
   plan: PodcastPlan
-  evidence: Record<string, any>
+  evidence: PodcastEvidence
   warnings: Array<string>
   drafts: Array<PodcastDraft>
   reviews: Array<PodcastReview>

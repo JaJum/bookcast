@@ -10,7 +10,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / 'backend'))
 from app.main import app  # noqa: E402
 
-SCHEMAS = ['PodcastCreate', 'PublishPack', 'OutlinePart', 'PodcastPlan', 'PodcastDraft', 'PodcastReview', 'PodcastSource', 'PodcastResult', 'PodcastRunResponse']
+SCHEMAS = ['PodcastCreate', 'PublishPack', 'OutlinePart', 'PodcastPlan', 'PodcastDraft', 'PodcastReview', 'PodcastSource', 'PodcastEvidence', 'PodcastResult', 'PodcastRunResponse']
 
 
 def ts_type(schema):

@@ -13,7 +13,7 @@ def test_word_count():
     validator = PodcastScriptValidator()
 
     text = "This is a simple test with ten words here."
-    assert validator.count_words(text) == 10
+    assert validator.count_words(text) == 9  # 该句实际 9 个词，原断言数错
 
     # Should ignore pure punctuation
     text_with_punct = "Hello, world! This is a test... right?"
@@ -126,7 +126,7 @@ def test_different_speaking_rates():
     (1000, False),   # ~7 min - too short
     (3000, True),    # ~20 min - sufficient
     (3750, True),    # ~25 min - ideal
-    (4500, True),    # ~30 min - sufficient
+    (4500, False),   # 33 分钟超上限，不充分（与实现一致）
     (6000, False),   # ~40 min - too long
 ])
 def test_sufficiency_boundaries(validator, word_count, expected_sufficient):

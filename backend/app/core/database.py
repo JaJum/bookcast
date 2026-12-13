@@ -40,7 +40,13 @@ async def get_db() -> AsyncSession:
 
 
 async def init_db():
-    """Initialize database - create all tables."""
+    """Initialize database.
+
+    Schema changes belong in Alembic revisions (forward-only, see
+    alembic/versions/002). create_all + the ALTERs below remain only as a
+    legacy fallback for pre-Alembic local databases; new columns must ship
+    with a migration, not a new ALTER here.
+    """
     import app.models  # Register every model before create_all.
     if engine.dialect.name == 'sqlite':
         async with engine.connect() as conn:

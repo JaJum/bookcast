@@ -10,6 +10,8 @@ import { authApi } from './services/api'
 function App() {
   const [user, setUser] = useState<{ id: number; username: string } | null>(null)
   const [checking, setChecking] = useState(true)
+  const [dark, setDark] = useState(() => localStorage.getItem('bookcast-dark') === '1')
+  useEffect(() => { document.documentElement.classList.toggle('dark', dark); localStorage.setItem('bookcast-dark', dark ? '1' : '0') }, [dark])
   useEffect(() => { authApi.me().then(setUser).catch(() => {}).finally(() => setChecking(false)) }, [])
   if (checking) return <p className="p-6">正在检查登录状态…</p>
   if (!user) return <LoginPage onLogin={setUser} />
@@ -39,6 +41,7 @@ function App() {
                   历史书单
                 </Link>
                 <span className="text-sm text-gray-500 self-center">{user.username}</span>
+                <button className="text-sm px-3 py-1 rounded-full border border-gray-300 self-center" onClick={() => setDark(!dark)}>{dark ? '☀️ 浅色' : '🌙 深色'}</button>
                 <button className="text-sm text-blue-700" onClick={() => authApi.logout().finally(() => setUser(null))}>退出</button>
               </div>
             </div>

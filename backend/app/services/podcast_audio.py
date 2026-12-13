@@ -21,7 +21,7 @@ DEFAULT_VOICES = {
 }
 DOUYIN_NARRATION_VOICE = 'FunAudioLLM/CosyVoice2-0.5B:alex'  # 低沉男声旁白，抖音人物传同款氛围
 TTS_BATCH_SIZE = 3
-TTS_TURN_LENGTH = 120
+TTS_TURN_LENGTH = 300  # 长段一次合成，避免句中切分造成异常停顿
 ENGLISH_TURN_LENGTH = 240
 MAX_VOICE_SAMPLE_BYTES = 10 * 1024 * 1024
 VOICE_SAMPLE_TYPES = {'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/x-wav'}
@@ -177,6 +177,8 @@ async def render_audio(script, run_id, *, voices=None, speakers=None, pronunciat
     async def synthesize(index, speaker, content):
         nonlocal completed
         spoken = tts_pronunciation(content, pronunciation_rules)
+        # 中文引号会让 TTS 在诗句/台词中间异常停顿，合成前去掉引号保留文字
+        spoken = spoken.replace('“', '').replace('”', '').replace('‘', '').replace('’', '')
         cache_key = hashlib.sha256(json.dumps([settings.TTS_MODEL, voices[speaker], spoken], ensure_ascii=False).encode()).hexdigest()
         cache_file = cache_dir / f'{cache_key}.wav'
         async with limiter:

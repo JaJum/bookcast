@@ -1,17 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="220" viewBox="0 0 960 220" font-family="sans-serif">
-<rect width="960" height="220" rx="16" fill="#09090b"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="240" viewBox="0 0 960 240" font-family="sans-serif">
+<defs>
+<radialGradient id="g"><stop offset="0%" stop-color="#fff"/><stop offset="40%" stop-color="#f472b6"/><stop offset="100%" stop-color="#f472b6" stop-opacity="0"/></radialGradient>
+<path id="main" d="M80 120 H880"/>
+<path id="loop" d="M740 90 V45 H580 V90"/>
+</defs>
+<rect width="960" height="240" rx="16" fill="#09090b"/>
+<g stroke="#3f3f46" stroke-width="2"><path d="M80 120 H880" fill="none"/><path d="M740 90 V45 H580 V90" fill="none" stroke="#92600a" stroke-dasharray="5 4"/></g>
+<g>
+<circle r="10" fill="url(#g)"><animateMotion dur="3.2s" repeatCount="indefinite"><mpath href="#main"/></animateMotion></circle>
+<circle r="7" fill="url(#g)" opacity=".7"><animateMotion dur="3.2s" begin="1.06s" repeatCount="indefinite"><mpath href="#main"/></animateMotion></circle>
+<circle r="7" fill="url(#g)" opacity=".7"><animateMotion dur="3.2s" begin="2.13s" repeatCount="indefinite"><mpath href="#main"/></animateMotion></circle>
+<circle r="6" fill="#f59e0b"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#loop"/></animateMotion></circle>
+</g>
 <g text-anchor="middle">
-<rect x="20" y="80" width="120" height="60" rx="10" fill="#27272a"/><text x="80" y="106" fill="#fff" font-size="15">主题/人物</text><text x="80" y="126" fill="#a1a1aa" font-size="11">Input</text>
-<rect x="180" y="80" width="120" height="60" rx="10" fill="#4c1d95"/><text x="240" y="106" fill="#fff" font-size="15">策划 Planner</text><text x="240" y="126" fill="#c4b5fd" font-size="11">大纲·锚点</text>
-<rect x="340" y="80" width="140" height="60" rx="10" fill="#1e3a5f"/><text x="410" y="106" fill="#fff" font-size="15">研究 Researcher</text><text x="410" y="126" fill="#93c5fd" font-size="11">搜索+证据筛选</text>
-<rect x="520" y="80" width="120" height="60" rx="10" fill="#831843"/><text x="580" y="106" fill="#fff" font-size="15">撰稿 Writer</text><text x="580" y="126" fill="#f9a8d4" font-size="11">命运反差文案</text>
-<rect x="680" y="80" width="120" height="60" rx="10" fill="#713f12"/><text x="740" y="106" fill="#fff" font-size="15">评审 Critic</text><text x="740" y="126" fill="#fcd34d" font-size="11">爆款打分</text>
-<rect x="820" y="80" width="120" height="60" rx="10" fill="#14532d"/><text x="880" y="106" fill="#fff" font-size="14">发布包+配音</text><text x="880" y="126" fill="#86efac" font-size="11">+字幕 SRT</text>
+<g><circle cx="80" cy="120" r="34" fill="#27272a" stroke="#52525b"/><text x="80" y="116" fill="#fff" font-size="13">主题/人物</text><text x="80" y="134" fill="#a1a1aa" font-size="10">Input</text></g>
+<g><circle cx="240" cy="120" r="38" fill="#4c1d95" stroke="#8b5cf6"><animate attributeName="r" values="38;41;38" dur="3.2s" begin="0.53s" repeatCount="indefinite"/></circle><text x="240" y="116" fill="#fff" font-size="13">策划</text><text x="240" y="134" fill="#c4b5fd" font-size="10">Planner</text></g>
+<g><circle cx="410" cy="120" r="38" fill="#1e3a5f" stroke="#3b82f6"><animate attributeName="r" values="38;41;38" dur="3.2s" begin="1.17s" repeatCount="indefinite"/></circle><text x="410" y="116" fill="#fff" font-size="13">研究</text><text x="410" y="134" fill="#93c5fd" font-size="10">Researcher</text></g>
+<g><circle cx="580" cy="120" r="38" fill="#831843" stroke="#ec4899"><animate attributeName="r" values="38;41;38" dur="3.2s" begin="1.8s" repeatCount="indefinite"/></circle><text x="580" y="116" fill="#fff" font-size="13">撰稿</text><text x="580" y="134" fill="#f9a8d4" font-size="10">Writer</text></g>
+<g><circle cx="740" cy="120" r="38" fill="#713f12" stroke="#f59e0b"><animate attributeName="r" values="38;41;38" dur="3.2s" begin="2.43s" repeatCount="indefinite"/></circle><text x="740" y="116" fill="#fff" font-size="13">评审</text><text x="740" y="134" fill="#fcd34d" font-size="10">Critic</text></g>
+<g><circle cx="880" cy="120" r="34" fill="#14532d" stroke="#22c55e"><animate attributeName="r" values="34;37;34" dur="3.2s" begin="2.9s" repeatCount="indefinite"/></circle><text x="880" y="116" fill="#fff" font-size="12">发布包</text><text x="880" y="134" fill="#86efac" font-size="10">配音+字幕</text></g>
 </g>
-<g stroke="#71717a" stroke-width="2" fill="#71717a">
-<path d="M140 110 H172"/><path d="M300 110 H332"/><path d="M480 110 H512"/><path d="M640 110 H672"/><path d="M800 110 H812"/>
-</g>
-<path d="M740 80 V40 H580 V72" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 4"/>
-<text x="660" y="32" fill="#f59e0b" font-size="12" text-anchor="middle">不通过 → 改稿</text>
-<text x="480" y="185" fill="#a1a1aa" font-size="12" text-anchor="middle">AutoGen 多 Agent 编排 · DeepSeek Flash · MCP 搜索</text>
+<text x="660" y="36" fill="#f59e0b" font-size="12" text-anchor="middle">不通过 → 改稿</text>
+<text x="480" y="205" fill="#a1a1aa" font-size="12" text-anchor="middle">AutoGen 多 Agent 编排 · DeepSeek Flash · MCP 搜索</text>
 </svg>

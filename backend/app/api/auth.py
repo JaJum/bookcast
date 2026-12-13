@@ -94,3 +94,61 @@ async def logout(request: Request, response: Response, db: AsyncSession = Depend
 @router.get('/me')
 async def me(user: User = Depends(current_user)):
     return {'id': user.id, 'username': user.username}
+
+
+@router.get('/export')
+async def export_my_data(db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    """Export the account's data as JSON (privacy/portability)."""
+    lists = (await db.execute(select(BookList).where(BookList.user_id == user.id))).scalars().all()
+    voices = (await db.execute(select(SavedVoice).where(SavedVoice.user_id == user.id))).scalars().all()
+    return {
+        'user': {'id': user.id, 'username': user.username},
+        'book_lists': [{'id': x.id, 'name': x.name, 'source_type': x.source_type} for x in lists],
+        'saved_voices': [{'id': v.id, 'name': v.name, 'language': v.language} for v in voices],
+    }
+
+
+class DeleteAccount(BaseModel):
+    password: str
+
+
+@router.delete('/me')
+async def delete_my_account(data: DeleteAccount, response: Response,
+                            db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    """Delete account and cascade: lists/books/research/podcasts/voices/sessions.
+
+    Third-party voice-clone records cannot be deleted via the provider API;
+    removing the local voice_id severs access, and the provider record is
+    covered by the retention note in docs/PRIVACY.md.
+    """
+    if not verify_password(data.password, user.password_hash):
+        raise HTTPException(status_code=401, detail='密码错误，未删除账号。')
+    from sqlalchemy import delete as sql_delete
+    from app.models.research import MaterialAssessment, ReviewDigest, Source, ThemeMatch
+    from app.models.book import BookTopics
+    from app.models.theme_search import ThemeBookEvidence
+    from app.models.user import PronunciationRule
+
+    list_ids = [x.id for x in (await db.execute(
+        select(BookList.id).where(BookList.user_id == user.id))).all()]
+    book_ids = [x.id for x in (await db.execute(
+        select(Book.id).where(Book.book_list_id.in_(list_ids)))).all()] if list_ids else []
+    research_ids = [x.id for x in (await db.execute(
+        select(Research.id).where(Research.book_id.in_(book_ids)))).all()] if book_ids else []
+    if research_ids:
+        for model in (PodcastRun, Source, ThemeMatch, MaterialAssessment, ReviewDigest):
+            await db.execute(sql_delete(model).where(model.research_id.in_(research_ids)))
+        await db.execute(sql_delete(Research).where(Research.id.in_(research_ids)))
+    if book_ids:
+        await db.execute(sql_delete(BookTopics).where(BookTopics.book_id.in_(book_ids)))
+        await db.execute(sql_delete(ThemeBookEvidence).where(ThemeBookEvidence.book_id.in_(book_ids)))
+        await db.execute(sql_delete(Book).where(Book.id.in_(book_ids)))
+    await db.execute(sql_delete(BookList).where(BookList.user_id == user.id))
+    await db.execute(sql_delete(ThemeSearch).where(ThemeSearch.user_id == user.id))
+    await db.execute(sql_delete(SavedVoice).where(SavedVoice.user_id == user.id))
+    await db.execute(sql_delete(PronunciationRule).where(PronunciationRule.user_id == user.id))
+    await db.execute(sql_delete(LoginSession).where(LoginSession.user_id == user.id))
+    await db.delete(user)
+    await db.commit()
+    response.delete_cookie('bookcast_session', path='/api')
+    return {'ok': True, 'deleted': True}

@@ -1,6 +1,8 @@
 """Test script generation functionality."""
 
+import os
 import pytest
+pytestmark = pytest.mark.skipif(os.getenv('LLM_API_KEY','').startswith('test'), reason='需要真实 LLM API key')
 from app.services.script_generator import PodcastScriptGenerator
 
 

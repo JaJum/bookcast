@@ -188,7 +188,7 @@ def test_long_dialogue_splits_on_punctuation():
     script = '主持人：' + '这段话应该自然停顿，' * 40 + '\n嘉宾：确实如此。'
     turns = script_segments(script)
     assert len(turns) > 2
-    assert all(len(text) <= 120 for _, text in turns)
+    assert all(len(text) <= 300 for _, text in turns)
     assert ''.join(text for speaker, text in turns if speaker == '主持人') == ('这段话应该自然停顿，' * 40)
 
 

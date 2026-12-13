@@ -185,8 +185,10 @@ async def render_audio(script, run_id, *, voices=None, speakers=None, pronunciat
             else:
                 for attempt in range(3):
                     try:
+                        # 抖音旁白：慢速 0.9 出厚重感，普通播客保持原速
+                        speed = 0.9 if voices[speaker] == DOUYIN_NARRATION_VOICE else 1.0
                         response = await asyncio.wait_for(client.audio.speech.create(
-                            model=settings.TTS_MODEL, voice=voices[speaker], input=spoken, response_format='wav',
+                            model=settings.TTS_MODEL, voice=voices[speaker], input=spoken, response_format='wav', speed=speed,
                         ), timeout=90)
                         with wave.open(io.BytesIO(response.content), 'rb') as wav:
                             if not wav.getnframes():

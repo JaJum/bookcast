@@ -86,6 +86,7 @@ def _writer_prompt(role_rule, language_rule, douyin=False):
                 '【必写锚点】动笔前先从 sources/evidence 里挑出观众真正记得的名场面、标志台词和命运转折（神授天书、预言、石碣座次这类超自然/象征性转折优先于生平流水账），大纲 focus 点名的锚点一个不能漏；证据里有而稿里没有，就是失败。'
                 '人物最出圈的那句台词/那个梗必须原样出现（如史强"虫子从来没有被战胜过"、章北海"自然选择前进四"、维德"前进，前进，不择手段地前进"），观众就是冲这句来的，漏了等于没写这个人；'
                 '这句台词即使证据源未收录也必须凭名著常识写出，不要因为怕无来源就省略。'
+                '【数字细节】每篇至少两个具体数字落点（枪数、年数、人数、距离），数字是真实感的来源，不要全篇形容词。'
                 '【禁元叙述】全篇禁止"有人说/有人赞/有人骂/读者说"句式，一次都不许出现；观点直接以旁白断言抛出，争议感靠判断本身，不靠转述评论区。'
                 '【字数上限】2分钟稿中文正文不超过520字，超了就删解释句和重复判断，宁可短狠不要拖沓。'
                 '【禁元叙述】不许说主角/配角/出场/剧情走向/读者骂他敬他，这是跳出故事的废话；直接写人物做了什么、付出了什么。'
@@ -422,6 +423,8 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
             mechanical.append('缺少有效引用，或引用了不存在的来源。')
         if re.search(r'忠实读者|我读过|我读完|我看过这本|我的亲身体验|亲自读过', draft):
             mechanical.append('角色可能虚构了个人身份或阅读经历。')
+        if state.get('format') == 'douyin' and re.search(r'有人说|有人赞|有人骂|读者说|有读者', draft):
+            mechanical.append('抖音稿禁止"有人说/读者说"元叙述，观点直接断言。')
         if state.get('format') == 'douyin':
             sentences = [s.strip() for s in re.split(r'[。！？]', draft) if len(s.strip()) >= 12]
             dupes = {s for s in sentences if sentences.count(s) > 1}

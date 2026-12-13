@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import SESSION_DAYS, current_user, new_session, password_hash, verify_password
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.ratelimit import check_rate, client_ip
 from app.models.book import Book, BookList
 from app.models.theme_search import ThemeSearch
 from app.models.user import LoginSession, SavedVoice, User
@@ -32,7 +33,8 @@ def set_session(response: Response, token: str):
 
 
 @router.post('/register')
-async def register(data: Credentials, response: Response, db: AsyncSession = Depends(get_db)):
+async def register(data: Credentials, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    check_rate(f'auth:register:{client_ip(request)}', 10, 600)
     if not settings.AUTH_REGISTRATION_CODE or not secrets.compare_digest(data.registration_code, settings.AUTH_REGISTRATION_CODE):
         raise HTTPException(status_code=403, detail='注册口令不正确或尚未配置。')
     username = data.username.strip().casefold()
@@ -64,7 +66,8 @@ async def register(data: Credentials, response: Response, db: AsyncSession = Dep
 
 
 @router.post('/login')
-async def login(data: Credentials, response: Response, db: AsyncSession = Depends(get_db)):
+async def login(data: Credentials, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
+    check_rate(f'auth:login:{client_ip(request)}:{data.username.strip().casefold()}', 10, 600)
     username = data.username.strip().casefold()
     user = (await db.execute(select(User).where(User.username == username))).scalar_one_or_none()
     if not user or not verify_password(data.password, user.password_hash):

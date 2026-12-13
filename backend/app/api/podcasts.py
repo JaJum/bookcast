@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.auth import current_user, owned_podcast, owned_research
+from app.core.ratelimit import check_rate
 from app.core.queue import creation_guard, enqueue_podcast, enqueue_podcast_audio
 from app.models.podcast_run import PodcastRun
 from app.models.research import Research
@@ -103,6 +104,7 @@ def _response(run):
 
 @router.post('/', response_model=PodcastRunResponse)
 async def create_podcast(request: PodcastCreate, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    check_rate(f'task:podcast:{user.id}', 30, 86400)
     research = await owned_research(db, request.research_id, user)
     if not research:
         raise HTTPException(status_code=404, detail='研究记录不存在。')
@@ -273,6 +275,7 @@ async def get_podcast(run_id: int, db: AsyncSession = Depends(get_db), user: Use
 @router.post('/{run_id}/audio')
 async def create_podcast_audio(run_id: int, request: PodcastAudioCreate, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
     run = await owned_podcast(db, run_id, user)
+    check_rate(f'task:audio:{user.id}', 30, 86400)
     if not run:
         raise HTTPException(status_code=404, detail='播客任务不存在。')
     reviews = (run.result or {}).get('reviews') or []

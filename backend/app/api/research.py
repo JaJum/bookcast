@@ -13,6 +13,7 @@ import logging
 
 from app.core.database import get_db
 from app.core.auth import current_user, owned_book, owned_research
+from app.core.ratelimit import check_rate
 from app.core.queue import creation_guard, enqueue_research, get_job_status
 from app.models.research import Research, ThemeMatch, Source, SourceType, ReviewDigest, ReviewArticle
 from app.models.book import Book, BookList
@@ -43,6 +44,7 @@ async def create_research(
         status: Current status
     """
     # Verify book exists
+    check_rate(f'task:research:{user.id}', 30, 86400)
     book = await owned_book(db, request.book_id, user)
 
     try:

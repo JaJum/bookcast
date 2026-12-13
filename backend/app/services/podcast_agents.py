@@ -404,6 +404,11 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
             mechanical.append('缺少有效引用，或引用了不存在的来源。')
         if re.search(r'忠实读者|我读过|我读完|我看过这本|我的亲身体验|亲自读过', draft):
             mechanical.append('角色可能虚构了个人身份或阅读经历。')
+        if state.get('format') == 'douyin':
+            sentences = [s.strip() for s in re.split(r'[。！？]', draft) if len(s.strip()) >= 12]
+            dupes = {s for s in sentences if sentences.count(s) > 1}
+            if dupes:
+                mechanical.append(f'重复句复读：{"；".join(list(dupes)[:2])}，删去一处换新意象。')
         duration = estimated_minutes(draft)
         if duration < state['duration'] * 0.65:
             mechanical.append(f'预计口播约 {duration} 分钟，低于目标 {state["duration"]} 分钟。')

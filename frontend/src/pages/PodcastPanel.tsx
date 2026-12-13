@@ -208,6 +208,7 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
         {result.publish_pack.cover_prompt && <p><strong>封面图提示词：</strong>{result.publish_pack.cover_prompt}</p>}
         {result.publish_pack.next_episode && <p><strong>下一期推荐：</strong>{result.publish_pack.next_episode}</p>}
         {!!result.publish_pack.voice_notes?.length && <p><strong>配音情绪：</strong>{result.publish_pack.voice_notes.map((v: any) => `「${v.line}」${v.note}`).join('；')}</p>}
+        {!!result.publish_pack.series_plan?.length && <div><strong>合集连载规划（点主题直接填入）：</strong><div className="flex flex-wrap gap-2 mt-1">{result.publish_pack.series_plan.map((ep: any, i: number) => <button key={i} type="button" title={ep.hook} onClick={() => setTheme(ep.theme)} className="px-3 py-1 rounded-full border border-rose-400 text-rose-700 hover:bg-rose-100">{ep.theme}</button>)}</div><ul className="list-disc ml-5 mt-1">{result.publish_pack.series_plan.map((ep: any, i: number) => <li key={i}>{ep.theme}：{ep.hook}</li>)}</ul></div>}
         <button type="button" className="mt-2 px-3 py-1 rounded bg-rose-600 text-white" onClick={() => {
           const lines = lastDraft.content.replace(/^[^：\n]{1,6}：/gm, '').split(/(?<=[。！？…])|\n+/).map((s: string) => s.trim()).filter(Boolean)
           let t = 0; const fmt = (s: number) => { const m = Math.floor(s / 60), sec = (s % 60).toFixed(1); return `00:${String(m).padStart(2, '0')}:${sec.padStart(4, '0')}`.replace('.', ',') }

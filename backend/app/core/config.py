@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # 推理模型（DeepSeek/Qwen 等）默认关闭思考：思考消耗 max_tokens 且拖慢数倍，
     # 是空正文与任务超时的主因；本平台任务以结构化生成为主，不需要长思考。
     LLM_ENABLE_THINKING: bool = False
+    # Writer 可单独升级强模型（最吃智力的一环），不填则用默认 LLM_*。
+    WRITER_LLM_API_KEY: str = ""
+    WRITER_LLM_BASE_URL: str = ""
+    WRITER_LLM_MODEL: str = ""
 
     # Optional speech key; the SiliconFlow LLM key also works for TTS.
     TTS_API_KEY: str = ""

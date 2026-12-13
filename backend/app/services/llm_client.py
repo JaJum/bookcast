@@ -25,22 +25,25 @@ class SourceClassification(BaseModel):
 class LLMClient:
     """Wrapper for LLM API calls."""
 
-    def __init__(self):
+    def __init__(self, role: str = ""):
+        # role='writer' 且配置了 WRITER_LLM_* 时单独走强模型，其余环节保持便宜模型。
+        use_writer = role == 'writer' and bool(settings.WRITER_LLM_MODEL)
+        api_key = settings.WRITER_LLM_API_KEY if use_writer and settings.WRITER_LLM_API_KEY else settings.LLM_API_KEY
+        base_url = settings.WRITER_LLM_BASE_URL if use_writer and settings.WRITER_LLM_BASE_URL else settings.LLM_BASE_URL
         self.client = AsyncOpenAI(
-            api_key=settings.LLM_API_KEY,
-            base_url=settings.LLM_BASE_URL,
+            api_key=api_key,
+            base_url=base_url,
             # 推理模型单次生成常超过 60s，客户端超时必须大于外层 wait_for 的预算，
             # 否则长生成会被 httpx 提前掐断（表现为随机任务失败）。
             timeout=180,
             max_retries=1,
         )
-        self.model = settings.LLM_MODEL
+        self.model = settings.WRITER_LLM_MODEL if use_writer else settings.LLM_MODEL
         self.max_tokens = settings.LLM_MAX_TOKENS
         self.temperature = settings.LLM_TEMPERATURE
-        # 仅对支持 enable_thinking 的国产推理模型发送该参数，避免 OpenAI 等接口报错。
         self._extra_body = None
         if not settings.LLM_ENABLE_THINKING and (
-                'dashscope' in settings.LLM_BASE_URL or 'aliyuncs' in settings.LLM_BASE_URL
+                'dashscope' in base_url or 'aliyuncs' in base_url
                 or self.model.lower().startswith(('deepseek', 'qwen'))):
             self._extra_body = {'enable_thinking': False}
 

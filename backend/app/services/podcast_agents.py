@@ -166,6 +166,7 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
     request = {**request, 'speaker_count': len(speakers), 'speakers': speakers, 'language': language,
                'format': 'douyin' if douyin else 'podcast'}
     client = client or LLMClient()
+    writer_client = client if client.__class__.__name__ != 'LLMClient' else LLMClient(role='writer')
     search = search or SearchClient()
     on_step = on_step or (lambda step: asyncio.sleep(0))
     on_checkpoint = on_checkpoint or (lambda stage, state: asyncio.sleep(0))
@@ -318,7 +319,7 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
             # 逐次放大预算重试，而不是让整段（乃至整个任务）直接失败。
             budget = max_tokens
             for attempt in range(3):
-                content = await asyncio.wait_for(client.chat_completion([
+                content = await asyncio.wait_for(writer_client.chat_completion([
                     {'role': 'system', 'content': prompt},
                     {'role': 'user', 'content': json.dumps(payload, ensure_ascii=False)},
                 ], temperature=0.7, max_tokens=budget), timeout=180)

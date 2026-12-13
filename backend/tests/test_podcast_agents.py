@@ -403,3 +403,26 @@ def test_podcast_api_queues_and_reads_run():
             app.dependency_overrides.pop(get_db, None)
             await engine.dispose()
     asyncio.run(check())
+
+
+def test_douyin_polish_suggestions_do_not_veto_and_planner_sees_sources():
+    async def check():
+        plan = json.dumps({'premise': '宋江', 'outline': [{'title': '命运', 'minutes': 2, 'focus': '九天玄女授天书'}]})
+        script = '主持人：' + ('这是命运反差的具体场景。' * 40) + '[1]'
+        review = json.dumps({'approved': False, 'issues': ['结尾可以再留白一点'],
+                             'summary': '能发', 'scores': {'hook': 4, 'specificity': 4, 'dynamics': 3, 'pacing': 4}})
+        client = type('Client', (), {})()
+        client.chat_completion = AsyncMock(side_effect=[plan, script, review])
+        search = type('Search', (), {})()
+        search.search = AsyncMock(return_value=[])
+        request = {**_request(), 'format': 'douyin', 'speaker_count': 1, 'theme': '宋江人物传'}
+        request['sources'] = [{**request['sources'][0], 'summary': '梦遇九天玄女授三卷天书'}]
+        with patch('app.services.podcast_agents.curate_review_sources', new_callable=AsyncMock,
+                   side_effect=lambda client, book, sources: (sources, {'findings': [], 'gaps': []}, [])):
+            result = await run_podcast_flow(request, client=client, search=search)
+        assert result['decision'] == 'approved', result['reviews']
+        assert len(result['drafts']) == 1  # 润色建议不再逼着白跑三稿
+        planner_payload = client.chat_completion.await_args_list[0].args[0][1]['content']
+        assert '九天玄女' in planner_payload  # 策划看得到资料源，不在大纲阶段漏名场面
+        assert '名场面' in search.search.await_args.args[0]
+    asyncio.run(check())

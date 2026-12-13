@@ -83,6 +83,7 @@ def _writer_prompt(role_rule, language_rule, douyin=False):
                 '【金句】至少埋 2 句能被弹幕刷屏的话：短、狠、有情绪立场（如“人类，不感谢罗辑”式），放在命运转折点上。'
                 '【收尾】最后一句是余波金句或留给评论区的问题，并可预告下一期人物；'
                 '金句要短到能做画面大字（如"没关系的，都一样"），单独成段。'
+                '【必写锚点】动笔前先从 sources/evidence 里挑出观众真正记得的名场面、标志台词和命运转折（神授天书、预言、石碣座次这类超自然/象征性转折优先于生平流水账），大纲 focus 点名的锚点一个不能漏；证据里有而稿里没有，就是失败。'
                 '【事实红线】不得编造情节、引文或来源；事实句后标注[来源ID]；资料不足时宁可少写，不许用想象补命运细节。'
                 '【标杆范例】学这个密度和句式（罗辑篇节选）：'
                 '"他白天混课堂，晚上混夜店，只想舒服地过完这辈子。却成了整个三体文明，点名要杀的人。'
@@ -191,6 +192,8 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
         douyin_rule = ('【抖音爆款模式】这是 2-3 分钟短视频人物/事件解读文案，不是播客：大纲只分 3-4 段，'
                        '按命运反差推进（本想安稳度日→被命运点名→关键抉择/名场面→余波金句收尾），'
                        '每段 focus 必须写出本段的命运反差点和要落的具体场景；立意一句话能当视频标题。'
+                       '先读 source_briefs，把证据里的名场面、标志台词、命运转折（尤其神授/预言/信物类观众记忆锚点）逐个分配进各段 focus，'
+                       '证据里有的标志性转折不许在大纲阶段就漏掉——大纲漏了，writer 就不会写。'
                        if state.get('format') == 'douyin' else '')
         prompt = ('你是播客策划。根据用户目标和已知书籍信息，严格按照 speakers 中的角色制定大纲；成稿语言为 language 指定的语言。'
                   + douyin_rule
@@ -205,7 +208,9 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                   '主题不匹配不是错误，但不能假装已有证据；不得编造角色的真实身份或阅读经历。只输出JSON：'
                   '{"premise":"立意","roles":[{"speaker":"角色标签","purpose":"分工"}],'
                   '"outline":[{"title":"段落","minutes":2,"focus":"重点"}]}。')
-        plan = await _json_completion(client, prompt, {k: state.get(k) for k in ('book', 'theme', 'duration', 'style', 'audience', 'speakers', 'language')})
+        source_briefs = [{'title': x.get('title'), 'summary': (x.get('summary') or x.get('excerpt') or '')[:800]}
+                         for x in (state.get('sources') or [])[:10]]
+        plan = await _json_completion(client, prompt, {**{k: state.get(k) for k in ('book', 'theme', 'duration', 'style', 'audience', 'speakers', 'language')}, 'source_briefs': source_briefs})
         if not isinstance(plan.get('outline'), list) or not plan['outline']:
             raise ValueError('策划大纲无效')
         roles = plan.get('roles')
@@ -239,7 +244,10 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                 known_urls.add(url)
                 next_id += 1
         try:
-            await add_search_results(f'"{state["book"]["title"]}" {state["book"].get("author") or ""} {state["theme"]} book review')
+            query = (f'"{state["book"]["title"]}" {state["theme"]} 名场面 标志台词 人物解读 争议评价'
+                     if state.get('format') == 'douyin' else
+                     f'"{state["book"]["title"]}" {state["book"].get("author") or ""} {state["theme"]} book review')
+            await add_search_results(query)
         except Exception as error:
             logger.warning('Podcast research search unavailable: %s', type(error).__name__)
             state.setdefault('warnings', []).append('补充搜索失败，使用已有研究资料。')
@@ -342,9 +350,14 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                 instruction = (f'只写第 {index + 1}/{len(sections)} 段「{title}」，目标约 {minutes:g} 分钟'
                                f'（台词正文约 {budget_chars} 字，上下浮动不超过 20%，宁短勿长），重点：{focus or "围绕大纲展开"}。'
                                '不要写其他段落，不要重复上一段。')
-                instruction += ('这是开场段，必须在开头 30 秒内给出问题、反常识观点或具体场景作为钩子。'
-                                if index == 0 else '承接上一段结尾自然进入本段。')
-                instruction += '本段至少安排一次追问或观点交锋。'
+                if state.get('format') == 'douyin':
+                    instruction += ('这是开场段，第一句就是结局钩子、命运反差或环境定调，不介绍书。'
+                                    if index == 0 else '承接上一段结尾自然进入本段，每句推进命运。')
+                    instruction += '单人独白，不要追问、不要对话交锋、不要解释过渡；大纲 focus 点名的名场面锚点本段必须写到。'
+                else:
+                    instruction += ('这是开场段，必须在开头 30 秒内给出问题、反常识观点或具体场景作为钩子。'
+                                    if index == 0 else '承接上一段结尾自然进入本段。')
+                    instruction += '本段至少安排一次追问或观点交锋。'
                 payload = {**base_payload,
                            'section': {'index': index + 1, 'total': len(sections), 'title': title,
                                        'focus': focus, 'minutes': minutes},
@@ -400,7 +413,8 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                          '是否有重新定义式金句、观众代入句、具体物件细节，结尾是否留白——这些决定通过与否。'
                          '名著广为人知的情节视为常识；氛围细节、合理想象的场景、人物心理揣测都是文学手法，不判失败；'
                          '观点鲜明甚至偏激是优点，不要要求"有读者认为"式 hedging，那会杀死文学感。'
-                         '只有编造关键情节、张冠李戴、明显事实错误才判事实问题。issues 只给能提升文学感和爆款感的建议，不要给删细节、加标注的建议。'
+                         '只有编造关键情节、张冠李戴、明显事实错误、漏写证据中的标志性名场面才判不通过；'
+                         '稿子已能发布时 approved 给 true，issues 里照样可以留文学润色建议——建议不是否决。不要给删细节、加标注的建议。'
                          if state.get('format') == 'douyin' else '')
         prompt = ('你是播客稿评审，严格检查台词正文是否符合 language 指定语言（角色标签始终使用 speakers 中的中文标签）、逐句事实是否被来源支持、观点是否错误归属、是否虚构角色的身份与阅读经历、'
                   + douyin_critic
@@ -434,6 +448,13 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                 issues.append('吸引力维度偏低，需要具体修改：' + '；'.join(
                     f'{dimension} {scores[dimension]:g} 分，{hints[dimension]}' for dimension in low_scores))
             approved = review['approved'] and not issues and not mechanical
+            if state.get('format') == 'douyin' and not mechanical and not low_scores:
+                # 抖音模式 issues 是文学润色建议而非否决理由：分数达标且无硬伤
+                # （编造/张冠李戴/漏名场面）就通过，避免好稿被建议卡住白跑三稿。
+                blocking = any(re.search(r'编造|张冠李戴|事实错误|漏写|没写|缺少.*名场面', x) for x in issues)
+                if (not blocking and scores.get('hook', 0) >= 4
+                        and scores.get('specificity', 0) >= 3 and scores.get('pacing', 0) >= 3):
+                    approved = True
             summary = str(review.get('summary', ''))[:2000]
         except Exception as error:
             logger.warning('Podcast critic failed: %s', type(error).__name__)

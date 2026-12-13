@@ -1,4 +1,20 @@
+<div align="center">
+
 # Bookcast
+
+多 Agent 播客与抖音爆款文案生成平台
+
+![CI](https://github.com/JaJum/bookcast/actions/workflows/ci.yml/badge.svg)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-TypeScript-61DAFB?logo=react&logoColor=black)
+![AutoGen](https://img.shields.io/badge/AutoGen-Multi--Agent-5B4BDB)
+![MCP](https://img.shields.io/badge/MCP-Tools-111111)
+![DeepSeek](https://img.shields.io/badge/DeepSeek-Flash-4D6BFE)
+![License](https://img.shields.io/badge/License-MIT-green)
+
+</div>
+
 
 多 Agent 播客与抖音爆款文案生成平台：从主题找书、资料研究，到文稿生成、评审、配音、发布包，一条链路走完。
 

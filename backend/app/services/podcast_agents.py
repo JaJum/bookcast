@@ -88,6 +88,9 @@ def _writer_prompt(role_rule, language_rule, douyin=False):
                 '【事实红线】不得编造关键情节；来源真正支持的事实句可标注[来源ID]，来源未覆盖的名著常识情节不要硬挂引用，宁可不标。'
                 '【防重复】同一句金句/意象全篇只能出现一次，段落之间不许原句复读；每段换新意象推进。'
                 '同一场景（如雪地念咒）全篇只完整出现一次，后文最多一句带过，不许换个说法再演一遍。'
+                '核心物件（刀、剑、开关）全篇最多出现三次：开场埋、转折用、结尾回环，中段不许反复念叨同一物件凑字数。'
+                '结尾的评论区问题全篇只问一次，不要中段问一遍结尾再问一遍。'
+                '【字数下限】2分钟稿中文正文不少于430字，写不满就补名场面细节和人物感知，不要提前收尾；温柔型人物必须写被爱/被选中的具体锚点（如云天明送程心的星星），那是观众心疼她的理由。'
                 '【标杆范例】学这个密度和句式（罗辑篇节选）：'
                 '"他白天混课堂，晚上混夜店，只想舒服地过完这辈子。却成了整个三体文明，点名要杀的人。'
                 '他用救世的权力，换了雪山下的房子，和梦里的姑娘。全人类在等他拯救，他在谈恋爱。'
@@ -412,7 +415,8 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
             if dupes:
                 mechanical.append(f'重复句复读：{"；".join(list(dupes)[:2])}，删去一处换新意象。')
         duration = estimated_minutes(draft)
-        if duration < state['duration'] * 0.65:
+        floor = 0.8 if state.get('format') == 'douyin' else 0.65
+        if duration < state['duration'] * floor:
             mechanical.append(f'预计口播约 {duration} 分钟，低于目标 {state["duration"]} 分钟。')
         if duration > state['duration'] * 1.4:
             mechanical.append(f'预计口播约 {duration} 分钟，明显超过目标 {state["duration"]} 分钟。')

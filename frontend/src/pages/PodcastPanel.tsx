@@ -199,7 +199,8 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
       <details className="text-sm border rounded p-3"><summary className="cursor-pointer">策划大纲与证据缺口</summary><p className="mt-2">{result.plan?.premise}</p><ul className="list-disc ml-5 mt-2">{result.plan?.outline?.map((part, i) => <li key={i}>{part.title}（{part.minutes} 分钟）：{part.focus}</li>)}</ul>{result.evidence?.gaps?.map((gap, i) => <p className="text-amber-700 mt-1" key={i}>资料缺口：{gap}</p>)}</details>
       <div className="whitespace-pre-wrap text-gray-800 leading-7 border rounded p-4">{lastDraft.content}</div>
       {result.publish_pack && <div className="border border-rose-200 bg-rose-50 rounded p-4 text-sm space-y-2">
-        <div className="font-semibold text-rose-700">抖音发布包（直接复制发布）</div>
+        <div className="flex items-center justify-between"><div className="font-semibold text-rose-700">抖音发布包（直接复制发布）</div>
+        <button type="button" onClick={() => navigator.clipboard?.writeText(`${result.publish_pack.title}\n${result.publish_pack.description}\n${(result.publish_pack.hashtags || []).map((tag: string) => tag.startsWith('#') ? tag : `#${tag}`).join(' ')}`)} className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-bold">一键复制标题+简介+话题</button></div>
         <p><strong>标题：</strong>{result.publish_pack.title}</p>
         <p><strong>封面大字：</strong>{result.publish_pack.cover_text}</p>
         <p><strong>简介：</strong>{result.publish_pack.description}</p>

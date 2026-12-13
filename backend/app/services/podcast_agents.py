@@ -84,7 +84,8 @@ def _writer_prompt(role_rule, language_rule, douyin=False):
                 '【收尾】最后一句是余波金句或留给评论区的问题，并可预告下一期人物；'
                 '金句要短到能做画面大字（如"没关系的，都一样"），单独成段。'
                 '【必写锚点】动笔前先从 sources/evidence 里挑出观众真正记得的名场面、标志台词和命运转折（神授天书、预言、石碣座次这类超自然/象征性转折优先于生平流水账），大纲 focus 点名的锚点一个不能漏；证据里有而稿里没有，就是失败。'
-                '【事实红线】不得编造情节、引文或来源；事实句后标注[来源ID]；资料不足时宁可少写，不许用想象补命运细节。'
+                '【事实红线】不得编造关键情节；来源真正支持的事实句可标注[来源ID]，来源未覆盖的名著常识情节不要硬挂引用，宁可不标。'
+                '【防重复】同一句金句/意象全篇只能出现一次，段落之间不许原句复读；每段换新意象推进。'
                 '【标杆范例】学这个密度和句式（罗辑篇节选）：'
                 '"他白天混课堂，晚上混夜店，只想舒服地过完这辈子。却成了整个三体文明，点名要杀的人。'
                 '他用救世的权力，换了雪山下的房子，和梦里的姑娘。全人类在等他拯救，他在谈恋爱。'
@@ -398,7 +399,8 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                 mechanical.append('所选中文文稿含有过多英文台词，请改为中文；书名和专有名词可以保留原文。')
         except ValueError as error:
             mechanical.append(str(error))
-        if not cited or any(i not in known for i in cited):
+        if any(i not in known for i in cited) or (not cited and state.get('format') != 'douyin'):
+            # 抖音模式引用可选：冷门人物来源常未覆盖，强挂引用反而虚假引用。
             mechanical.append('缺少有效引用，或引用了不存在的来源。')
         if re.search(r'忠实读者|我读过|我读完|我看过这本|我的亲身体验|亲自读过', draft):
             mechanical.append('角色可能虚构了个人身份或阅读经历。')

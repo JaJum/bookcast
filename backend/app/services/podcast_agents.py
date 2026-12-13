@@ -373,7 +373,7 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                 if state.get('format') == 'douyin':
                     instruction += ('这是开场段，第一句就是结局钩子、命运反差或环境定调，不介绍书。'
                                     if index == 0 else '承接上一段结尾自然进入本段，每句推进命运。')
-                    instruction += '单人独白，不要追问、不要对话交锋、不要解释过渡；大纲 focus 点名的名场面锚点本段必须写到。'
+                    instruction += f'本段正文硬上限{budget_chars}字，写超就删解释句；单人独白，不要追问、不要对话交锋、不要解释过渡；大纲 focus 点名的名场面锚点本段必须写到。'
                 else:
                     instruction += ('这是开场段，必须在开头 30 秒内给出问题、反常识观点或具体场景作为钩子。'
                                     if index == 0 else '承接上一段结尾自然进入本段。')

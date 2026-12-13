@@ -1,5 +1,7 @@
 """Queue and retrieve podcast drafting runs."""
+import math
 import uuid
+from datetime import datetime
 from collections import Counter
 from pathlib import Path
 from typing import Literal
@@ -145,6 +147,7 @@ class PodcastRunResponse(BaseModel):
     theme: str = ''
     format: str = 'podcast'
     favorite: bool = False
+    performance: dict | None = None
 
     model_config = {'extra': 'allow'}
 
@@ -176,7 +179,7 @@ def _response(run):
             'batch_id': run.batch_id, 'batch_index': run.batch_index,
             'theme': (run.request or {}).get('theme', ''),
             'format': (run.request or {}).get('format', 'podcast'),
-            'favorite': bool(run.favorite),
+            'favorite': bool(run.favorite), 'performance': _performance(run),
             'audio_url': f'/api/podcasts/{run.id}/audio?v={run.audio_file}' if run.audio_status == 'completed' and run.audio_file else
                          f'/api/podcasts/{run.id}/audio' if run.audio_status == 'completed' else None}
 
@@ -335,9 +338,78 @@ async def podcast_history(q: str = '', favorite_only: bool = False, format: str 
                       'title': pack.get('title', ''), 'has_draft': bool(draft),
                       'excerpt': clean_script(draft)[:120],
                       'scores': (reviews[-1].get('scores') or {}) if reviews else {},
+                      'performance': _performance(run),
                       'created_at': run.created_at})
     return {'total': len(items), 'items': items[offset:offset + limit]}
 
+
+
+class PerformanceCreate(BaseModel):
+    views: int = Field(ge=0, le=10**12)
+    likes: int = Field(ge=0, le=10**12)
+    completion_rate: float = Field(ge=0, le=100)  # 完播率百分比 0-100
+
+
+def _performance(run):
+    if run.perf_views is None:
+        return None
+    return {'views': run.perf_views, 'likes': run.perf_likes or 0,
+            'completion_rate': run.perf_completion_rate,
+            'like_rate': round((run.perf_likes or 0) * 100 / run.perf_views, 2) if run.perf_views else None,
+            'recorded_at': run.perf_recorded_at}
+
+
+def _pearson(pairs):
+    """Pearson r for [(x, y)]; None when <3 points or zero variance."""
+    pairs = [(x, y) for x, y in pairs if x is not None and y is not None]
+    if len(pairs) < 3:
+        return None
+    mx = sum(x for x, _ in pairs) / len(pairs)
+    my = sum(y for _, y in pairs) / len(pairs)
+    num = sum((x - mx) * (y - my) for x, y in pairs)
+    den = math.sqrt(sum((x - mx) ** 2 for x, _ in pairs) * sum((y - my) ** 2 for _, y in pairs))
+    return round(num / den, 3) if den else None
+
+
+@router.post('/{run_id}/performance')
+async def record_performance(run_id: int, request: PerformanceCreate,
+                             db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    """数据回流: record real views/likes/completion for a published episode."""
+    run = await owned_podcast(db, run_id, user)
+    if request.likes > request.views:
+        raise HTTPException(status_code=400, detail='点赞数不能大于播放量。')
+    run.perf_views, run.perf_likes = request.views, request.likes
+    run.perf_completion_rate = request.completion_rate
+    run.perf_recorded_at = datetime.utcnow()
+    await db.commit()
+    return _response(run)
+
+
+@router.get('/performance-summary')
+async def performance_summary(db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    """评审分 vs 真实数据对照 + 相关性,让评审标准有数据依据。"""
+    rows = (await db.execute(select(PodcastRun, Book.title).join(Research, PodcastRun.research_id == Research.id)
+        .join(Book, Research.book_id == Book.id).join(BookList, Book.book_list_id == BookList.id)
+        .where(BookList.user_id == user.id, PodcastRun.perf_views.is_not(None))
+        .order_by(PodcastRun.perf_views.desc()).limit(500))).all()
+    items = []
+    for run, book_title in rows:
+        reviews = (run.result or {}).get('reviews') or []
+        scores = (reviews[-1].get('scores') or {}) if reviews else {}
+        numeric = [v for v in scores.values() if isinstance(v, (int, float))]
+        items.append({'id': run.id, 'book_title': book_title,
+                      'theme': (run.request or {}).get('theme', ''),
+                      'format': (run.request or {}).get('format', 'podcast'),
+                      'scores': scores,
+                      'avg_score': round(sum(numeric) / len(numeric), 2) if numeric else None,
+                      'performance': _performance(run)})
+    return {'total': len(items), 'items': items,
+            'correlations': {
+                'avg_score_vs_completion': _pearson([(i['avg_score'], i['performance']['completion_rate']) for i in items]),
+                'avg_score_vs_like_rate': _pearson([(i['avg_score'], i['performance']['like_rate']) for i in items]),
+                'hook_vs_views': _pearson([(i['scores'].get('hook'), i['performance']['views']) for i in items]),
+                'hook_vs_completion': _pearson([(i['scores'].get('hook'), i['performance']['completion_rate']) for i in items]),
+            }}
 
 @router.post('/{run_id}/favorite')
 async def set_podcast_favorite(run_id: int, request: FavoriteCreate,

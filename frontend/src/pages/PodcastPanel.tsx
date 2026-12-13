@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { configApi, healthApi, podcastApi, voiceApi } from '../services/api'
-import type { PodcastRun, PodcastBatch, HistoryItem, StoryboardRow, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
+import type { PodcastRun, PodcastBatch, HistoryItem, PerformanceSummary, StoryboardRow, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
 import VoiceRecorder from './VoiceRecorder'
 
 const voiceKey = (userId: number, role: string) => `podcast_voice_${userId}_${role}`
@@ -39,6 +39,10 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
   const loadHistory = () => { podcastApi.history({ q: historyQuery || undefined, favorite_only: favoriteOnly || undefined }).then((r) => setHistory(r.items)).catch(() => {}) }
   useEffect(loadHistory, [favoriteOnly, run?.status])
   const [storyboard, setStoryboard] = useState<StoryboardRow[] | null>(null)
+  const [perfInputs, setPerfInputs] = useState<Record<number, { views: string; likes: string; completion: string }>>({})
+  const [perfSummary, setPerfSummary] = useState<PerformanceSummary | null>(null)
+  const loadPerfSummary = () => { podcastApi.performanceSummary().then(setPerfSummary).catch(() => {}) }
+  useEffect(loadPerfSummary, [history.length])
 
   useEffect(() => {
     let active = true
@@ -300,6 +304,11 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
         <button type="button" onClick={loadHistory} className="px-3 py-1 rounded border text-sm">搜索</button>
         <label className="text-sm flex items-center gap-1"><input type="checkbox" checked={favoriteOnly} onChange={(e) => setFavoriteOnly(e.target.checked)} />只看收藏</label>
       </div>
+      {perfSummary && perfSummary.total > 0 && <div className="border rounded p-3 mt-2 text-sm bg-gray-50">
+        <strong>评审分 vs 真实数据</strong>（已录入 {perfSummary.total} 集）
+        <p className="text-gray-600 mt-1">相关性（-1~1，≥3 集才计算）：均分↔完播率 {perfSummary.correlations.avg_score_vs_completion ?? '数据不足'} · 均分↔点赞率 {perfSummary.correlations.avg_score_vs_like_rate ?? '数据不足'} · 钩子分↔播放 {perfSummary.correlations.hook_vs_views ?? '数据不足'} · 钩子分↔完播率 {perfSummary.correlations.hook_vs_completion ?? '数据不足'}</p>
+        <ul className="mt-1 space-y-1">{perfSummary.items.map((i) => <li key={i.id}>{i.theme || i.book_title}：评审均分 {i.avg_score ?? '—'}/5（钩子 {i.scores?.hook ?? '—'}）→ 播放 {i.performance.views} · 点赞 {i.performance.likes}（{i.performance.like_rate ?? '—'}%）· 完播 {i.performance.completion_rate ?? '—'}%</li>)}</ul>
+      </div>}
       {!history.length && <p className="text-sm text-gray-500 mt-2">暂无稿件，生成后会自动归档到这里，刷新不丢失。</p>}
       <ul className="mt-2 space-y-2 text-sm">{history.map((item) => <li key={item.id} className="border rounded p-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -310,6 +319,12 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
         </div>
         {item.title && <p>《{item.title}》</p>}
         {item.excerpt && <p className="text-gray-500">{item.excerpt}…</p>}
+        {item.performance && <p className="text-green-700">📊 播放 {item.performance.views} · 点赞 {item.performance.likes}（点赞率 {item.performance.like_rate ?? '—'}%）· 完播率 {item.performance.completion_rate ?? '—'}%</p>}
+        <div className="flex flex-wrap gap-2 mt-1 items-center">
+          <span className="text-gray-500">录入数据：</span>
+          {(['views', 'likes', 'completion'] as const).map((field) => <input key={field} type="number" min="0" placeholder={field === 'views' ? '播放量' : field === 'likes' ? '点赞' : '完播率%'} className="w-24 rounded border px-2 py-1" value={perfInputs[item.id]?.[field] ?? ''} onChange={(e) => setPerfInputs((prev) => ({ ...prev, [item.id]: { ...(prev[item.id] || { views: '', likes: '', completion: '' }), [field]: e.target.value } }))} />)}
+          <button type="button" className="px-2 py-1 rounded border" onClick={async () => { const v = perfInputs[item.id]; if (!v?.views) { setError('请先填播放量。'); return } try { await podcastApi.recordPerformance(item.id, { views: Number(v.views), likes: Number(v.likes || 0), completion_rate: Number(v.completion || 0) }); loadHistory(); loadPerfSummary() } catch (err: any) { setError(err.response?.data?.detail || '录入失败，请检查数字（完播率 0-100、点赞≤播放）。') } }}>保存</button>
+        </div>
         <div className="flex gap-2 mt-1">
           <button type="button" className="px-2 py-1 rounded border" onClick={() => podcastApi.get(item.id).then(setRun).catch(() => setError('加载稿件失败。'))}>查看</button>
           <button type="button" className="px-2 py-1 rounded border" onClick={async () => { try { setRun(await podcastApi.regenerate(item.id)); loadHistory() } catch (err: any) { setError(err.response?.data?.detail?.message || err.response?.data?.detail || '再生成失败。') } }}>再生成一版</button>

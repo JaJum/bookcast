@@ -90,4 +90,5 @@ export interface PodcastRunResponse {
   theme: string
   format: string
   favorite: boolean
+  performance: Record<string, any> | null
 }

@@ -66,10 +66,12 @@ export const configApi = {
 }
 
 export type StoryboardRow = { index: number; start: number; end: number; duration_seconds: number; line: string; shot: string; visual: string; image_prompt: string }
+export type Performance = { views: number; likes: number; completion_rate: number | null; like_rate: number | null; recorded_at: string | null }
+export type PerformanceSummary = { total: number; items: Array<{ id: number; book_title: string; theme: string; format: string; scores: Record<string, number>; avg_score: number | null; performance: Performance }>; correlations: Record<string, number | null> }
 export type HistoryItem = {
   id: number; research_id: number; book_title: string; theme: string; format: string; status: string
   favorite: boolean; batch_id: string | null; batch_index: number | null; title: string
-  has_draft: boolean; excerpt: string; scores: Record<string, number>; created_at: string
+  has_draft: boolean; excerpt: string; scores: Record<string, number>; created_at: string; performance: Performance | null
 }
 export type PodcastBatch = {
   batch_id: string; total: number; counts: Record<string, number>; progress_percent: number
@@ -89,6 +91,8 @@ export const podcastApi = {
   getBatch: async (batchId: string): Promise<PodcastBatch> => (await api.get(`/podcasts/batch/${batchId}`)).data,
   exportBatch: async (batchId: string) => downloadBlob(`/podcasts/batch/${batchId}/export`, `合集-${batchId.slice(0, 8)}.zip`),
   history: async (params: { q?: string; favorite_only?: boolean; format?: string }): Promise<{ total: number; items: HistoryItem[] }> => (await api.get('/podcasts/history', { params })).data,
+  recordPerformance: async (id: number, data: { views: number; likes: number; completion_rate: number }): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/performance`, data)).data,
+  performanceSummary: async (): Promise<PerformanceSummary> => (await api.get('/podcasts/performance-summary')).data,
   setFavorite: async (id: number, favorite: boolean): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/favorite`, { favorite })).data,
   regenerate: async (id: number): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/regenerate`)).data,
   exportRun: async (id: number, theme: string) => downloadBlob(`/podcasts/${id}/export`, `${theme || `podcast-${id}`}.zip`),

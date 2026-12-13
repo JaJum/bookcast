@@ -1,5 +1,5 @@
 """Persist a podcast-production run and its review history."""
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.sql import func
 
 from app.core.database import Base
@@ -23,5 +23,10 @@ class PodcastRun(Base):
     batch_id = Column(String(36), nullable=True, index=True)
     batch_index = Column(Integer, nullable=True)
     favorite = Column(Boolean, nullable=False, default=False, server_default='0')
+    # 数据回流 (#26): creator-entered real-world performance after publishing.
+    perf_views = Column(Integer, nullable=True)
+    perf_likes = Column(Integer, nullable=True)
+    perf_completion_rate = Column(Float, nullable=True)  # percent, 0-100
+    perf_recorded_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, server_default=func.now(), nullable=False)
     completed_at = Column(DateTime, nullable=True)

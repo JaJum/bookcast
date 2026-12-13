@@ -89,7 +89,9 @@ cd frontend && npm run build
 
 ## 架构
 
-![架构图](docs/architecture.svg)
+![抖音爆款架构图](docs/architecture.svg)
+
+![播客架构图](docs/architecture-podcast.svg)
 
 AutoGen DiGraph 编排，搜索走 MCP 工具，任务队列 RQ/Redis，前端 React+TS。
 

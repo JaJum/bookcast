@@ -490,6 +490,8 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
         except Exception as error:
             logger.warning('Podcast critic failed: %s', type(error).__name__)
             approved, issues, summary, scores = False, ['评审未能完成，请人工核查。'], '评审未完成', {}
+        if re.search(r'未在现有资料|未核对|资料中未|\[\d+\]\[\d+\]', draft):
+            mechanical.append('稿件混入编辑备注/未核对标注，必须删除，只留口播正文。')
         issues = list(dict.fromkeys(mechanical + issues))
         feedback = {'iteration': iteration, 'approved': approved, 'issues': issues,
                     'summary': summary, 'estimated_minutes': duration, 'scores': scores}

@@ -431,8 +431,9 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
         floor = 0.8 if state.get('format') == 'douyin' else 0.65
         if duration < state['duration'] * floor:
             mechanical.append(f'预计口播约 {duration} 分钟，低于目标 {state["duration"]} 分钟。')
-        if duration > state['duration'] * 1.4:
-            mechanical.append(f'预计口播约 {duration} 分钟，明显超过目标 {state["duration"]} 分钟。')
+        ceiling = 1.15 if state.get('format') == 'douyin' else 1.4
+        if duration > state['duration'] * ceiling:
+            mechanical.append(f'预计口播约 {duration} 分钟，明显超过目标 {state["duration"]} 分钟，必须删到520字内：砍解释句和第二判断，只留命运推进。')
         if state.get('screening_incomplete'):
             mechanical.append('资料筛选存在未解决的问题，请人工核实。')
         douyin_critic = ('【抖音爆款评审】文学感优先于事实洁癖：评审的首要任务是判断这稿子能不能让人停下来、看完、点赞，'

@@ -451,9 +451,9 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
             if state.get('format') == 'douyin' and not mechanical and not low_scores:
                 # 抖音模式 issues 是文学润色建议而非否决理由：分数达标且无硬伤
                 # （编造/张冠李戴/漏名场面）就通过，避免好稿被建议卡住白跑三稿。
-                blocking = any(re.search(r'编造|张冠李戴|事实错误|漏写|没写|缺少.*名场面', x) for x in issues)
-                if (not blocking and scores.get('hook', 0) >= 4
-                        and scores.get('specificity', 0) >= 3 and scores.get('pacing', 0) >= 3):
+                blocking = any(re.search(r'编造|张冠李戴|事实错误', x) for x in issues)
+                avg = sum(scores.get(d, 0) for d in ('hook', 'specificity', 'dynamics', 'pacing')) / 4
+                if not blocking and scores.get('hook', 0) >= 3 and avg >= 3:
                     approved = True
             summary = str(review.get('summary', ''))[:2000]
         except Exception as error:
@@ -479,8 +479,8 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                     '你是抖音运营。根据口播稿生成发布包：title 用人物标志台词或命运反差句（20字内）；'
                     'description 是简介文案，用命运反差句式复述人物一生（150字内）；'
                     'hashtags 5 个话题标签；pinned_comment 是置顶评论，用争议问题引战引共鸣；'
-                    'cover_text 是封面大字（8字内，最狠的一句）。只输出JSON：'
-                    '{"title":"","description":"","hashtags":[],"pinned_comment":"","cover_text":""}。',
+                    'cover_text 是封面大字（8字内，最狠的一句）；next_episode 推荐下一期人物及一句话理由（合集连载）。只输出JSON：'
+                    '{"title":"","description":"","hashtags":[],"pinned_comment":"","cover_text":"","next_episode":""}。',
                     {'book': state['book'], 'theme': state.get('theme'),
                      'script': state['drafts'][-1]['content']}, max_tokens=1200)
             except Exception as error:

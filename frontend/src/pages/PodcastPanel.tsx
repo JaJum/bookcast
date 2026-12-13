@@ -205,6 +205,13 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
         <p><strong>简介：</strong>{result.publish_pack.description}</p>
         <p><strong>话题：</strong>{(result.publish_pack.hashtags || []).map((tag: string) => tag.startsWith('#') ? tag : `#${tag}`).join(' ')}</p>
         <p><strong>置顶评论：</strong>{result.publish_pack.pinned_comment}</p>
+        {result.publish_pack.next_episode && <p><strong>下一期推荐：</strong>{result.publish_pack.next_episode}</p>}
+        <button type="button" className="mt-2 px-3 py-1 rounded bg-rose-600 text-white" onClick={() => {
+          const lines = lastDraft.content.replace(/^[^：\n]{1,6}：/gm, '').split(/(?<=[。！？…])|\n+/).map((s: string) => s.trim()).filter(Boolean)
+          let t = 0; const fmt = (s: number) => { const m = Math.floor(s / 60), sec = (s % 60).toFixed(1); return `00:${String(m).padStart(2, '0')}:${sec.padStart(4, '0')}`.replace('.', ',') }
+          const srt = lines.map((line: string, i: number) => { const dur = Math.max(1.2, line.length / 4.2); const block = `${i + 1}\n${fmt(t)} --> ${fmt(t + dur)}\n${line}\n`; t += dur; return block }).join('\n')
+          const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([srt], { type: 'text/plain' })); a.download = 'douyin-subtitles.srt'; a.click()
+        }}>下载字幕 SRT</button>
       </div>}
       {lastReview && <div className="border rounded p-4 space-y-3">
         <strong>分角色配音</strong>

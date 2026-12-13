@@ -394,7 +394,11 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                                         for s in payload.get('sources') or []]}
                     parts.append(await complete(slim, _segment_max_tokens(minutes, state['language'])))
             content = '\n\n'.join(parts)
-        state.setdefault('drafts', []).append({'iteration': iteration, 'content': normalize_citations(content.strip())})
+        cleaned = normalize_citations(content.strip())
+        if state.get('format') == 'douyin':
+            # 抖音口播稿不带引用编号：念出来出戏，发布包也不需要
+            cleaned = re.sub(r'\[\d+\]', '', cleaned)
+        state.setdefault('drafts', []).append({'iteration': iteration, 'content': cleaned})
         await save_checkpoint('drafted', state)
         return state
 
@@ -498,6 +502,8 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
             mechanical.append('稿件混入编辑备注/未核对标注，必须删除，只留口播正文。')
         if state.get('format') == 'douyin' and draft.count('？') + draft.count('?') > 2:
             mechanical.append('设问太多：全篇问号最多 2 个，观点用断言推进，问题只留结尾引战一个。')
+        if state.get('format') == 'douyin' and re.search(r'上一段|这一段|上一节|接下来我们|有人会说|有评论|两种读法', draft):
+            mechanical.append('禁止论文式过渡与 hedging（上一段/有人会说/有评论/两种读法），直接断言推进命运。')
         issues = list(dict.fromkeys(mechanical + issues))
         feedback = {'iteration': iteration, 'approved': approved, 'issues': issues,
                     'summary': summary, 'estimated_minutes': duration, 'scores': scores}

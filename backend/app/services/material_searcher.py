@@ -5,6 +5,7 @@ import re
 from typing import List, Dict, Any, Optional
 from bs4 import BeautifulSoup
 import httpx
+from app.core.ssrf import safe_get
 from urllib.parse import urlsplit, urlunsplit
 from app.services.search_client import SearchClient
 from app.services.llm_client import LLMClient
@@ -96,12 +97,9 @@ class MaterialSearcherService:
         Returns: (content, error_message)
         """
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                headers = {
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-                }
-                response = await client.get(url, headers=headers, follow_redirects=True)
-                response.raise_for_status()
+            headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+            response = await safe_get(url, timeout=self.timeout, headers=headers)
+            response.raise_for_status()
 
             # Clean HTML
             soup = BeautifulSoup(response.text, "lxml")

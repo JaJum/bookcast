@@ -3,6 +3,7 @@
 import csv
 import io
 import httpx
+from app.core.ssrf import safe_get
 from bs4 import BeautifulSoup
 from typing import List, Optional
 from datetime import datetime
@@ -32,13 +33,9 @@ class BookFetcherService:
         url = list_url or "https://www.amazon.com/Best-Sellers-Books/zgbs/books"
 
         try:
-            async with httpx.AsyncClient(timeout=self.timeout) as client:
-                # Add user agent to avoid blocking
-                headers = {
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
-                }
-                response = await client.get(url, headers=headers, follow_redirects=True)
-                response.raise_for_status()
+            headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
+            response = await safe_get(url, timeout=self.timeout, headers=headers)
+            response.raise_for_status()
 
             soup = BeautifulSoup(response.text, "lxml")
             books = []

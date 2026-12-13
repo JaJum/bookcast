@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { configApi, healthApi, podcastApi, voiceApi } from '../services/api'
-import type { PodcastRun, PodcastBatch, HistoryItem, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
+import type { PodcastRun, PodcastBatch, HistoryItem, StoryboardRow, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
 import VoiceRecorder from './VoiceRecorder'
 
 const voiceKey = (userId: number, role: string) => `podcast_voice_${userId}_${role}`
@@ -38,6 +38,7 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
   const [favoriteOnly, setFavoriteOnly] = useState(false)
   const loadHistory = () => { podcastApi.history({ q: historyQuery || undefined, favorite_only: favoriteOnly || undefined }).then((r) => setHistory(r.items)).catch(() => {}) }
   useEffect(loadHistory, [favoriteOnly, run?.status])
+  const [storyboard, setStoryboard] = useState<StoryboardRow[] | null>(null)
 
   useEffect(() => {
     let active = true
@@ -74,6 +75,7 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
     setAudioError(null)
     setAcceptReviewIssues(false)
     setSelectedIssues([])
+    setStoryboard(null)
     podcastApi.latest(researchId).then((result) => { if (active) setRun(result) }).catch(() => { if (active) setError('无法加载播客任务。') })
     return () => { active = false }
   }, [researchId])
@@ -225,6 +227,26 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
       <div className="flex items-center gap-2"><span className="text-xs px-2 py-1 rounded-full bg-zinc-900 text-zinc-200">正文 {lastDraft.content.replace(/主持人：/g, '').length} 字 · 约 {lastReview?.estimated_minutes ?? '—'} 分钟</span>
       <button type="button" onClick={() => navigator.clipboard?.writeText(lastDraft.content.replace(/^主持人：/gm, ''))} className="px-3 py-1 rounded-full bg-gradient-to-r from-rose-600 to-fuchsia-600 text-white text-xs font-bold">一键复制口播稿（去角色标签）</button></div>
       <div className="whitespace-pre-wrap text-gray-800 leading-7 border rounded p-4">{lastDraft.content}</div>
+      <div className="border rounded p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <strong>逐句分镜表</strong>
+          <button type="button" className="px-3 py-1 rounded bg-blue-600 text-white text-sm" onClick={() => podcastApi.storyboard(run.id).then((r) => setStoryboard(r.rows)).catch(() => setError('生成分镜表失败。'))}>生成分镜表</button>
+          {storyboard && <>
+            <button type="button" className="px-3 py-1 rounded border text-sm" onClick={() => podcastApi.exportStoryboard(run.id, run.theme, 'md').catch(() => setError('导出分镜表失败。'))}>导出 Markdown</button>
+            <button type="button" className="px-3 py-1 rounded border text-sm" onClick={() => podcastApi.exportStoryboard(run.id, run.theme, 'csv').catch(() => setError('导出分镜表失败。'))}>导出 CSV</button>
+            <button type="button" className="px-3 py-1 rounded border text-sm" onClick={() => navigator.clipboard?.writeText(storyboard.map((r) => r.image_prompt).join('\n'))}>复制全部生图提示词</button>
+          </>}
+        </div>
+        {storyboard && <div className="overflow-x-auto mt-3"><table className="text-sm w-full">
+          <thead><tr className="text-left"><th className="pr-2">#</th><th className="pr-2">时间</th><th className="pr-2">口播句</th><th className="pr-2">景别</th><th className="pr-2">画面描述</th><th>生图提示词</th></tr></thead>
+          <tbody>{storyboard.map((row) => <tr key={row.index} className="border-t align-top">
+            <td className="pr-2 py-1">{row.index}</td>
+            <td className="pr-2 py-1 whitespace-nowrap">{row.start.toFixed(1)}–{row.end.toFixed(1)}s</td>
+            <td className="pr-2 py-1">{row.line}</td><td className="pr-2 py-1 whitespace-nowrap">{row.shot}</td>
+            <td className="pr-2 py-1">{row.visual}</td><td className="py-1">{row.image_prompt}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      </div>
       {pack && <div className="border border-rose-200 bg-rose-50 rounded p-4 text-sm space-y-2">
         <div className="flex items-center justify-between"><div className="font-semibold text-rose-700">抖音发布包（直接复制发布）</div>
         <button type="button" onClick={() => navigator.clipboard?.writeText(`${pack.title}\n${pack.description}\n${(pack.hashtags || []).map((tag: string) => tag.startsWith('#') ? tag : `#${tag}`).join(' ')}`)} className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-bold">一键复制标题+简介+话题</button></div>

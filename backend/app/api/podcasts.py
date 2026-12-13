@@ -19,7 +19,9 @@ from app.core.queue import creation_guard, enqueue_podcast, enqueue_podcast_audi
 from app.models.book import Book, BookList
 from app.models.podcast_run import PodcastRun
 from app.models.research import Research
-from app.services.creator_tools import batch_zip, clean_script, latest_draft, run_zip
+from app.services.creator_tools import (batch_zip, build_storyboard, clean_script,
+                                        latest_draft, run_zip, storyboard_csv,
+                                        storyboard_markdown)
 from app.models.user import SavedVoice, User
 from app.services.podcast_audio import DEFAULT_VOICES, DOUYIN_NARRATION_VOICE, MAX_VOICE_SAMPLE_BYTES, create_custom_voice, script_segments, speaker_labels
 
@@ -385,6 +387,34 @@ async def export_podcast(run_id: int, db: AsyncSession = Depends(get_db), user: 
     theme = (run.request or {}).get('theme') or f'podcast-{run_id}'
     filename = quote(f'{theme}.zip')
     return Response(run_zip(run), media_type='application/zip',
+                    headers={'Content-Disposition': f"attachment; filename*=UTF-8''{filename}"})
+
+
+async def _storyboard_rows(db: AsyncSession, run):
+    draft = latest_draft(run.result)
+    if not draft:
+        raise HTTPException(status_code=409, detail='稿件尚未生成，无法生成分镜表。')
+    research = await db.get(Research, run.research_id)
+    book = await db.get(Book, research.book_id) if research else None
+    theme = (run.request or {}).get('theme', '')
+    return theme, build_storyboard(draft, theme, book.title if book else '')
+
+
+@router.get('/{run_id}/storyboard')
+async def get_storyboard(run_id: int, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    run = await owned_podcast(db, run_id, user)
+    theme, rows = await _storyboard_rows(db, run)
+    return {'run_id': run_id, 'theme': theme, 'total_duration': rows[-1]['end'] if rows else 0, 'rows': rows}
+
+
+@router.get('/{run_id}/storyboard/export')
+async def export_storyboard(run_id: int, fmt: Literal['md', 'csv'] = 'md',
+                            db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    run = await owned_podcast(db, run_id, user)
+    theme, rows = await _storyboard_rows(db, run)
+    text = storyboard_csv(rows) if fmt == 'csv' else storyboard_markdown(rows, theme)
+    filename = quote(f'分镜表-{theme or run_id}.{fmt}')
+    return Response(text, media_type='text/csv; charset=utf-8' if fmt == 'csv' else 'text/markdown; charset=utf-8',
                     headers={'Content-Disposition': f"attachment; filename*=UTF-8''{filename}"})
 
 

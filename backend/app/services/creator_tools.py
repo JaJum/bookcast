@@ -82,7 +82,9 @@ def episode_files(run) -> dict[str, str]:
     draft = latest_draft(result)
     if not draft:
         return {'状态.txt': f'状态：{run.status}\n{run.current_step or ""}\n{run.error_message or ""}\n'}
-    files = {'文案.txt': clean_script(draft) + '\n', '字幕.srt': make_srt(draft)}
+    theme = (run.request or {}).get('theme', '')
+    files = {'文案.txt': clean_script(draft) + '\n', '字幕.srt': make_srt(draft),
+             '分镜表.md': storyboard_markdown(build_storyboard(draft, theme), theme)}
     pack = result.get('publish_pack')
     if pack:
         files['发布包.md'] = publish_pack_markdown(pack)
@@ -111,4 +113,71 @@ def run_zip(run) -> bytes:
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
         for name, text in episode_files(run).items():
             archive.writestr(name, text)
+    return buffer.getvalue()
+
+
+# --- Storyboard (#25): one shot per spoken sentence, no extra LLM call. ---
+_SHOT_ROTATION = ('中景', '近景', '全景', '特写', '空镜转场')
+_SHOT_CUES = (
+    (('？', '?'), '人物特写', '人物面部特写，眼神直视镜头，情绪拉满'),
+    (('“', '”', '"'), '对话近景', '人物侧脸近景，仿佛正在说出这句话'),
+    (('年', '岁', '小时候', '那时', '曾经', '后来'), '时光空镜', '旧照片质感的年代空镜，缓慢推镜'),
+    (('死', '杀', '血', '战', '逃', '灭'), '紧张全景', '压抑色调全景，人物渺小、环境压迫'),
+    (('笑', '哭', '泪', '爱', '恨'), '情绪特写', '情绪特写，浅景深，背景虚化'),
+)
+
+
+def _shot_for(line: str, index: int) -> tuple[str, str]:
+    for cues, shot, visual in _SHOT_CUES:
+        if any(cue in line for cue in cues):
+            return shot, visual
+    shot = _SHOT_ROTATION[index % len(_SHOT_ROTATION)]
+    return shot, f'{shot}呈现这一句的场景，主体清晰、留白给字幕'
+
+
+def build_storyboard(content: str, theme: str = '', book_title: str = '') -> list[dict]:
+    """Per-sentence shots: visual description + image prompt + timing.
+
+    Deterministic (cue words + shot rotation) so it is instant, free and
+    never fails; prompts carry theme/book so generators stay on-subject.
+    """
+    subject = theme or book_title or '主人公'
+    rows, start = [], 0.0
+    for index, line in enumerate(split_sentences(content)):
+        duration = round(line_seconds(line), 1)
+        shot, visual = _shot_for(line, index)
+        rows.append({
+            'index': index + 1,
+            'start': round(start, 1), 'end': round(start + duration, 1),
+            'duration_seconds': duration,
+            'line': line, 'shot': shot,
+            'visual': f'{visual}；画面内容呼应口播：「{line[:40]}」',
+            'image_prompt': (f'{subject}, {shot}, cinematic still illustrating: {line[:80]}, '
+                             'vertical 9:16 composition, dramatic lighting, '
+                             'rich detail, no text, no watermark'),
+        })
+        start += duration
+    return rows
+
+
+def storyboard_markdown(rows: list[dict], theme: str = '') -> str:
+    lines = [f'# 分镜表{("：" + theme) if theme else ""}', '',
+             '| # | 时间 | 时长 | 口播句 | 景别 | 画面描述 | 生图提示词 |',
+             '|---|---|---|---|---|---|---|']
+    for row in rows:
+        cells = [str(row['index']), f"{row['start']:.1f}–{row['end']:.1f}s",
+                 f"{row['duration_seconds']:.1f}s", row['line'], row['shot'],
+                 row['visual'], row['image_prompt']]
+        lines.append('| ' + ' | '.join(c.replace('|', '｜').replace('\n', ' ') for c in cells) + ' |')
+    return '\n'.join(lines) + '\n'
+
+
+def storyboard_csv(rows: list[dict]) -> str:
+    import csv
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(['index', 'start', 'end', 'duration_seconds', 'line', 'shot', 'visual', 'image_prompt'])
+    for row in rows:
+        writer.writerow([row[key] for key in
+                         ('index', 'start', 'end', 'duration_seconds', 'line', 'shot', 'visual', 'image_prompt')])
     return buffer.getvalue()

@@ -65,6 +65,7 @@ export const configApi = {
   get: async (): Promise<{ default_voices: VoiceDefaults; douyin_voice?: string }> => (await api.get('/config')).data,
 }
 
+export type StoryboardRow = { index: number; start: number; end: number; duration_seconds: number; line: string; shot: string; visual: string; image_prompt: string }
 export type HistoryItem = {
   id: number; research_id: number; book_title: string; theme: string; format: string; status: string
   favorite: boolean; batch_id: string | null; batch_index: number | null; title: string
@@ -91,6 +92,8 @@ export const podcastApi = {
   setFavorite: async (id: number, favorite: boolean): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/favorite`, { favorite })).data,
   regenerate: async (id: number): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/regenerate`)).data,
   exportRun: async (id: number, theme: string) => downloadBlob(`/podcasts/${id}/export`, `${theme || `podcast-${id}`}.zip`),
+  storyboard: async (id: number): Promise<{ theme: string; total_duration: number; rows: StoryboardRow[] }> => (await api.get(`/podcasts/${id}/storyboard`)).data,
+  exportStoryboard: async (id: number, theme: string, fmt: 'md' | 'csv') => downloadBlob(`/podcasts/${id}/storyboard/export?fmt=${fmt}`, `分镜表-${theme || id}.${fmt}`),
   create: async (data: { research_id: number; format: 'podcast' | 'douyin'; speaker_count: number; language: 'zh' | 'en'; theme: string; duration: number; style: string; audience: string; reference_text: string }): Promise<PodcastRun> => (await api.post('/podcasts/', data)).data,
   get: async (id: number): Promise<PodcastRun> => (await api.get(`/podcasts/${id}`)).data,
   retry: async (id: number): Promise<PodcastRun> => (await api.post(`/podcasts/${id}/retry`)).data,

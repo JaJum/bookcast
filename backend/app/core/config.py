@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "gpt-4-turbo-preview"
     LLM_MAX_TOKENS: int = 4096
     LLM_TEMPERATURE: float = 0.7
+    # 推理模型（DeepSeek/Qwen 等）默认关闭思考：思考消耗 max_tokens 且拖慢数倍，
+    # 是空正文与任务超时的主因；本平台任务以结构化生成为主，不需要长思考。
+    LLM_ENABLE_THINKING: bool = False
 
     # Optional speech key; the SiliconFlow LLM key also works for TTS.
     TTS_API_KEY: str = ""

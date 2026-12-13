@@ -292,7 +292,9 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                 focus = str(section.get('focus') or '')
                 minutes = _section_minutes(section, fallback_minutes)
                 previous_tail = parts[-1][-500:] if parts else ''
-                instruction = (f'只写第 {index + 1}/{len(sections)} 段「{title}」，目标约 {minutes:g} 分钟，重点：{focus or "围绕大纲展开"}。'
+                budget_chars = int(minutes * (240 if state['language'] == 'zh' else 150))
+                instruction = (f'只写第 {index + 1}/{len(sections)} 段「{title}」，目标约 {minutes:g} 分钟'
+                               f'（台词正文约 {budget_chars} 字，上下浮动不超过 20%，宁短勿长），重点：{focus or "围绕大纲展开"}。'
                                '不要写其他段落，不要重复上一段。')
                 instruction += ('这是开场段，必须在开头 30 秒内给出问题、反常识观点或具体场景作为钩子。'
                                 if index == 0 else '承接上一段结尾自然进入本段。')

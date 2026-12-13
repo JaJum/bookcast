@@ -37,6 +37,12 @@ class LLMClient:
         self.model = settings.LLM_MODEL
         self.max_tokens = settings.LLM_MAX_TOKENS
         self.temperature = settings.LLM_TEMPERATURE
+        # 仅对支持 enable_thinking 的国产推理模型发送该参数，避免 OpenAI 等接口报错。
+        self._extra_body = None
+        if not settings.LLM_ENABLE_THINKING and (
+                'dashscope' in settings.LLM_BASE_URL or 'aliyuncs' in settings.LLM_BASE_URL
+                or self.model.lower().startswith(('deepseek', 'qwen'))):
+            self._extra_body = {'enable_thinking': False}
 
     async def chat_completion(
         self,
@@ -64,6 +70,7 @@ class LLMClient:
                 messages=messages,
                 temperature=temperature if temperature is not None else self.temperature,
                 max_tokens=budget,
+                extra_body=self._extra_body,
             ), timeout=190)
             content = response.choices[0].message.content if response.choices else None
             if isinstance(content, str) and content.strip():

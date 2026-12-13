@@ -447,17 +447,21 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                          '只有编造关键情节、张冠李戴、明显事实错误、漏写证据中的标志性名场面才判不通过；'
                          '稿子已能发布时 approved 给 true，issues 里照样可以留文学润色建议——建议不是否决。不要给删细节、加标注的建议。'
                          if state.get('format') == 'douyin' else '')
-        prompt = ('你是播客稿评审，严格检查台词正文是否符合 language 指定语言（角色标签始终使用 speakers 中的中文标签）、逐句事实是否被来源支持、观点是否错误归属、是否虚构角色的身份与阅读经历、'
-                  + douyin_critic
-                  + '台词是否严格使用指定角色，以及'
-                  '用语是否自然、逻辑与节奏是否流畅。自然口语是播客优点，不要把自然口语化当作缺点。'
-                  '没有原文或专业评论时要明确，不得给未证实内容放行；如果稿件已准确说明资料缺口，不要仅因缺少资料自动判失败。'
-                  '另请从吸引力维度各打 1-5 分：hook（开头 30 秒钩子）、specificity（具体细节）、dynamics（对话交锋）、pacing（节奏）。'
+        if state.get('format') == 'douyin':
+            prompt = ('你是抖音爆款评审。' + douyin_critic
+                      + 'issues 最多 3 条，只写真正伤爆款的问题；小瑕疵不要提，提了 writer 改稿只会越改越平。'
+                      '改稿方向永远是更狠、更具体、更文学，不是更谨慎、更标注、更 hedging。')
+        else:
+            prompt = ('你是播客稿评审，严格检查台词正文是否符合 language 指定语言（角色标签始终使用 speakers 中的中文标签）、逐句事实是否被来源支持、观点是否错误归属、是否虚构角色的身份与阅读经历、'
+                      + '台词是否严格使用指定角色，以及'
+                      '用语是否自然、逻辑与节奏是否流畅。自然口语是播客优点，不要把自然口语化当作缺点。'
+                      '没有原文或专业评论时要明确，不得给未证实内容放行；如果稿件已准确说明资料缺口，不要仅因缺少资料自动判失败。')
+        prompt += ('另请从吸引力维度各打 1-5 分：hook（开头 30 秒钩子）、specificity（具体细节）、dynamics（对话交锋）、pacing（节奏）。'
                   '任一维度 <=2 分时必须判不通过，并在 issues 中给出可执行的具体修改建议。'
                   '只有没有实质问题才批准。只输出JSON：{"approved":false,"issues":["具体问题和修改建议"],"summary":"评审说明","scores":{"hook":3,"specificity":3,"dynamics":3,"pacing":3}}。')
         scores = {}
         try:
-            review = await _json_completion(client, prompt, {'book': state['book'], 'speakers': state['speakers'], 'language': state['language'], 'plan': state['plan'], 'sources': state['sources'], 'evidence': state['evidence'], 'script': draft, 'estimated_minutes': duration}, max_tokens=1600)
+            review = await _json_completion(client, prompt, {'book': state['book'], 'speakers': state['speakers'], 'language': state['language'], 'plan': state['plan'], 'sources': state['sources'], 'evidence': state['evidence'], 'script': draft, 'estimated_minutes': duration}, max_tokens=1600, thinking='off')
             if not isinstance(review.get('approved'), bool) or not isinstance(review.get('issues'), list):
                 raise ValueError('Invalid critic result')
             issues = [str(x).strip() for x in review['issues'] if isinstance(x, str) and x.strip()]
@@ -492,6 +496,8 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
             approved, issues, summary, scores = False, ['评审未能完成，请人工核查。'], '评审未完成', {}
         if re.search(r'未在现有资料|未核对|资料中未|\[\d+\]\[\d+\]', draft):
             mechanical.append('稿件混入编辑备注/未核对标注，必须删除，只留口播正文。')
+        if state.get('format') == 'douyin' and draft.count('？') + draft.count('?') > 2:
+            mechanical.append('设问太多：全篇问号最多 2 个，观点用断言推进，问题只留结尾引战一个。')
         issues = list(dict.fromkeys(mechanical + issues))
         feedback = {'iteration': iteration, 'approved': approved, 'issues': issues,
                     'summary': summary, 'estimated_minutes': duration, 'scores': scores}

@@ -14,6 +14,7 @@ import httpx
 from openai import APIConnectionError, APIStatusError, AsyncOpenAI
 
 from app.core.config import settings
+from app.services.usage import record_usage
 
 DEFAULT_VOICES = {
     '主持人': 'FunAudioLLM/CosyVoice2-0.5B:bella',
@@ -204,6 +205,9 @@ async def render_audio(script, run_id, *, voices=None, speakers=None, pronunciat
                             if not cache_file.is_file():
                                 raise
                             temporary_cache.unlink(missing_ok=True)
+                        # Record only after the segment cache is durable, so a
+                        # sibling segment failing cannot cancel us pre-cache.
+                        await record_usage('tts', model=settings.TTS_MODEL, units=len(spoken))
                         break
                     except (APIConnectionError, APIStatusError, asyncio.TimeoutError) as error:
                         if isinstance(error, APIStatusError) and error.status_code < 500 or attempt == 2:

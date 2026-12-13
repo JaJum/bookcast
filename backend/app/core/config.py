@@ -53,6 +53,14 @@ class Settings(BaseSettings):
     TTS_BASE_URL: str = "https://api.siliconflow.cn/v1"
     TTS_MODEL: str = "FunAudioLLM/CosyVoice2-0.5B"
 
+    # 成本核算估算单价（人民币，可按实际供应商账单在 .env 覆盖；#27）
+    LLM_PRICE_INPUT_PER_1K_CNY: float = 0.002
+    LLM_PRICE_OUTPUT_PER_1K_CNY: float = 0.008
+    WRITER_PRICE_INPUT_PER_1K_CNY: float = 0.0  # 0 = 沿用 LLM 单价
+    WRITER_PRICE_OUTPUT_PER_1K_CNY: float = 0.0
+    TTS_PRICE_PER_10K_CHARS_CNY: float = 0.5
+    SEARCH_PRICE_PER_QUERY_CNY: float = 0.05
+
     # Search settings
     MAX_SEARCH_RESULTS_PER_QUERY: int = 10
     MAX_SEARCH_RETRIES: int = 3

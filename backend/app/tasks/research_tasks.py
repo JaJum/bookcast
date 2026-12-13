@@ -6,7 +6,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy import select
 
 from app.core.database import engine
+from app.models.book import Book, BookList
 from app.models.research import Research
+from app.services.usage import set_usage_context
 from app.services.research_orchestrator import ResearchOrchestrator
 
 
@@ -41,6 +43,10 @@ async def _run_research_async(research_id: int) -> Dict[str, Any]:
             }
 
         try:
+            owner_id = await db.scalar(select(BookList.user_id)
+                .join(Book, Book.book_list_id == BookList.id)
+                .where(Book.id == research.book_id))
+            set_usage_context(user_id=owner_id, research_id=research.id)
             orchestrator = ResearchOrchestrator(db)
             return await orchestrator.conduct_research(research_id)
         except Exception as e:

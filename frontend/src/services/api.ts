@@ -115,6 +115,13 @@ export const podcastApi = {
   },
 }
 
+export type UsageTotals = { calls: number; prompt_tokens: number; completion_tokens: number; total_tokens: number; units: number; est_cost_cny: number }
+export type UsageSummary = { total: UsageTotals; by_kind: Array<{ kind: string } & UsageTotals>; by_model: Array<{ kind: string; model: string } & UsageTotals>; by_run: Array<{ run_id: number; theme: string } & UsageTotals>; pricing_cny: Record<string, number> }
+export const usageApi = {
+  summary: async (): Promise<UsageSummary> => (await api.get('/usage/summary')).data,
+  runCost: async (runId: number): Promise<{ run_id: number; theme: string; total: UsageTotals; by_kind: Array<{ kind: string } & UsageTotals> }> => (await api.get(`/usage/run/${runId}`)).data,
+}
+
 export const themeSearchApi = {
   create: async (theme: string, limit: number): Promise<ThemeSearch> => (await api.post('/theme-search/', { theme, limit })).data,
   get: async (id: number): Promise<ThemeSearch> => (await api.get(`/theme-search/${id}`)).data,

@@ -3,6 +3,7 @@
 from tavily import TavilyClient
 from typing import List, Dict, Any
 from app.core.config import settings
+from app.services.usage import record_usage
 import asyncio
 import logging
 import httpx
@@ -37,6 +38,8 @@ class SearchClient:
             List of search results with title, url, content
         """
         max_results = max_results or self.max_results
+        await record_usage('search', units=1,
+                           model='doubao' if settings.DOUBAO_SEARCH_API_KEY else 'tavily')
 
         if settings.DOUBAO_SEARCH_API_KEY:
             try:

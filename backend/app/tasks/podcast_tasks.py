@@ -7,10 +7,11 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.database import engine
-from app.models.book import Book
+from app.models.book import Book, BookList
 from app.models.podcast_run import PodcastRun
 from app.models.research import Research, Source
 from app.services.podcast_agents import run_podcast_flow
+from app.services.usage import set_usage_context
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +27,8 @@ async def _run_podcast_async(run_id):
             await db.commit()
             research = await db.get(Research, run.research_id)
             book = await db.get(Book, research.book_id)
+            owner_id = await db.scalar(select(BookList.user_id).where(BookList.id == book.book_list_id))
+            set_usage_context(user_id=owner_id, run_id=run.id, research_id=research.id)
             rows = (await db.execute(select(Source).where(
                 Source.research_id == research.id, Source.is_duplicate == 0, Source.is_about_target_book == 1,
             ).order_by(Source.id))).scalars().all()

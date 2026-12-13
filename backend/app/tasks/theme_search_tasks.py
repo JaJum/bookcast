@@ -9,6 +9,7 @@ from app.core.database import engine
 from app.models.book import Book, BookList
 from app.models.theme_search import ThemeBookEvidence, ThemeSearch
 from app.services.theme_discovery import discover_theme_books
+from app.services.usage import set_usage_context
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +28,7 @@ async def _run_theme_search_async(search_id):
                 search.current_step = step
                 await db.commit()
 
+            set_usage_context(user_id=search.user_id)
             books = await discover_theme_books(search.theme, search.limit, on_step=on_step)
             listing = BookList(name=f'主题：{search.theme}'[:255], source_type='theme', user_id=search.user_id)
             db.add(listing)

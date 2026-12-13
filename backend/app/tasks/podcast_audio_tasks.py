@@ -11,6 +11,7 @@ from app.models.book import Book, BookList
 from app.models.user import PronunciationRule
 from sqlalchemy import select
 from app.services.podcast_audio import render_audio, speaker_labels
+from app.services.usage import set_usage_context
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ async def _run_podcast_audio_async(run_id):
             owner_id = (await db.execute(select(BookList.user_id).join(Book, Book.book_list_id == BookList.id)
                         .join(Research, Research.book_id == Book.id)
                         .where(Research.id == run.research_id))).scalar_one()
+            set_usage_context(user_id=owner_id, run_id=run.id, research_id=run.research_id)
             rules = (await db.execute(select(PronunciationRule.original, PronunciationRule.spoken)
                      .where(PronunciationRule.user_id == owner_id))).all()
             audio_path = await render_audio(draft, run_id, voices=run.audio_voices, speakers=speakers,

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { configApi, healthApi, podcastApi, voiceApi } from '../services/api'
-import type { PodcastRun, PodcastBatch, HistoryItem, PerformanceSummary, StoryboardRow, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
+import { configApi, healthApi, podcastApi, usageApi, voiceApi } from '../services/api'
+import type { PodcastRun, PodcastBatch, HistoryItem, PerformanceSummary, StoryboardRow, UsageSummary, VoiceDefaults, SavedVoice, PronunciationRule } from '../services/api'
 import VoiceRecorder from './VoiceRecorder'
 
 const voiceKey = (userId: number, role: string) => `podcast_voice_${userId}_${role}`
@@ -43,6 +43,8 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
   const [perfSummary, setPerfSummary] = useState<PerformanceSummary | null>(null)
   const loadPerfSummary = () => { podcastApi.performanceSummary().then(setPerfSummary).catch(() => {}) }
   useEffect(loadPerfSummary, [history.length])
+  const [usage, setUsage] = useState<UsageSummary | null>(null)
+  useEffect(() => { usageApi.summary().then(setUsage).catch(() => {}) }, [history.length, run?.status, run?.audio_status])
 
   useEffect(() => {
     let active = true
@@ -308,6 +310,11 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
         <strong>评审分 vs 真实数据</strong>（已录入 {perfSummary.total} 集）
         <p className="text-gray-600 mt-1">相关性（-1~1，≥3 集才计算）：均分↔完播率 {perfSummary.correlations.avg_score_vs_completion ?? '数据不足'} · 均分↔点赞率 {perfSummary.correlations.avg_score_vs_like_rate ?? '数据不足'} · 钩子分↔播放 {perfSummary.correlations.hook_vs_views ?? '数据不足'} · 钩子分↔完播率 {perfSummary.correlations.hook_vs_completion ?? '数据不足'}</p>
         <ul className="mt-1 space-y-1">{perfSummary.items.map((i) => <li key={i.id}>{i.theme || i.book_title}：评审均分 {i.avg_score ?? '—'}/5（钩子 {i.scores?.hook ?? '—'}）→ 播放 {i.performance.views} · 点赞 {i.performance.likes}（{i.performance.like_rate ?? '—'}%）· 完播 {i.performance.completion_rate ?? '—'}%</li>)}</ul>
+      </div>}
+      {usage && usage.total.calls > 0 && <div className="border rounded p-3 mt-2 text-sm bg-gray-50">
+        <strong>成本核算</strong>（估算，单价可在后端 .env 调整）：累计 ¥{usage.total.est_cost_cny.toFixed(4)} · {usage.total.calls} 次调用 · {usage.total.total_tokens} tokens
+        <p className="text-gray-600 mt-1">{usage.by_kind.map((k) => `${k.kind === 'llm' ? 'LLM' : k.kind === 'tts' ? 'TTS 配音' : '搜索'} ¥${k.est_cost_cny.toFixed(4)}（${k.calls} 次${k.kind === 'llm' ? `，${k.total_tokens} tokens` : k.kind === 'tts' ? `，${k.units} 字` : `，${k.units} 次查询`}）`).join(' · ')}</p>
+        {!!usage.by_run.length && <ul className="mt-1 space-y-1">{usage.by_run.slice(0, 10).map((r) => <li key={r.run_id}>单集成本：{r.theme || `稿件 #${r.run_id}`} ¥{r.est_cost_cny.toFixed(4)}（{r.calls} 次调用，{r.total_tokens} tokens）</li>)}</ul>}
       </div>}
       {!history.length && <p className="text-sm text-gray-500 mt-2">暂无稿件，生成后会自动归档到这里，刷新不丢失。</p>}
       <ul className="mt-2 space-y-2 text-sm">{history.map((item) => <li key={item.id} className="border rounded p-3">

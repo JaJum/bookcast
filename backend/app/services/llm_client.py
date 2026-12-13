@@ -9,6 +9,7 @@ from typing import List, Dict, Any, Optional
 from app.core.config import settings
 from app.core.prompt_safety import UNTRUSTED_NOTICE, wrap_untrusted
 from app.services.review_pipeline import parse_model_json
+from app.services.usage import record_usage
 
 
 logger = logging.getLogger(__name__)
@@ -27,6 +28,7 @@ class LLMClient:
     """Wrapper for LLM API calls."""
 
     def __init__(self, role: str = ""):
+        self.role = role
         # role='writer' 且配置了 WRITER_LLM_* 时单独走强模型，其余环节保持便宜模型。
         use_writer = role == 'writer' and bool(settings.WRITER_LLM_MODEL)
         api_key = settings.WRITER_LLM_API_KEY if use_writer and settings.WRITER_LLM_API_KEY else settings.LLM_API_KEY
@@ -93,6 +95,10 @@ class LLMClient:
                 extra_body=extra or None,
                 **kwargs,
             ), timeout=190)
+            usage = getattr(response, 'usage', None)
+            await record_usage('llm', model=self.model, role=self.role,
+                               prompt_tokens=getattr(usage, 'prompt_tokens', 0) or 0,
+                               completion_tokens=getattr(usage, 'completion_tokens', 0) or 0)
             content = response.choices[0].message.content if response.choices else None
             if isinstance(content, str) and content.strip():
                 return content

@@ -38,7 +38,51 @@
 - TTS：CosyVoice2（SiliconFlow），支持自定义音色复刻
 
 ## 快速开始
-后端与前端分别启动，配置见 `.env.example`。Windows 本地运行细节见仓库历史文档或 issue。
+
+### Docker（推荐）
+```bash
+cp backend/.env.example backend/.env   # 填入 LLM/TTS/搜索 API key
+docker compose up --build             # API+3个Worker+Redis+前端
+# 打开 http://127.0.0.1:5173
+```
+
+### 本地开发
+环境：Python 3.12、Node 20 LTS、Redis 7。
+```bash
+# 后端
+cd backend && pip install -r requirements.txt && cp .env.example .env
+python -m alembic upgrade head
+uvicorn app.main:app --port 8000
+# 三个 Worker（各开一个终端）
+python worker.py --queue research
+python worker.py --queue podcast
+python worker.py --queue audio
+# 前端
+cd frontend && npm ci && npm run dev   # http://localhost:5173
+# MCP 工具（可选）
+cd backend/mcp-servers && npm install   # Windows 需 Node 20 LTS，见 issue #19
+```
+
+### 环境变量（backend/.env）
+| 变量 | 说明 |
+|---|---|
+| LLM_API_KEY / LLM_BASE_URL / LLM_MODEL | 大模型（OpenAI 兼容，默认 DeepSeek Flash） |
+| TTS_API_KEY | CosyVoice 配音（SiliconFlow） |
+| TAVILY_API_KEY | 搜索 |
+| REDIS_URL | 任务队列 |
+| DATABASE_URL | 默认 SQLite |
+| AUTH_REGISTRATION_CODE | 注册口令（不设则禁止注册） |
+
+### 测试
+```bash
+cd backend && python -m pytest tests -q
+cd frontend && npm run build
+```
+
+### 常见错误
+- 任务一直排队：检查三个 Worker 是否启动，`GET /health/deep` 看 workers.missing
+- Windows 任务秒失败：确认已更新到含 WindowsWorker 的版本（TimerDeathPenalty）
+- 生成为空：推理模型思考耗尽 token，确认 LLM_ENABLE_THINKING 配置
 
 ## 说明
 本项目源于与同学合作的校企合作项目，现为独立维护版本，重点发展抖音爆款栏目。

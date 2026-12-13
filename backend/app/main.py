@@ -29,6 +29,8 @@ async def lifespan(app: FastAPI):
     """Application lifespan - startup and shutdown."""
     # Startup
     await init_db()
+    from app.core.reconcile import reconcile_interrupted
+    await reconcile_interrupted()
     yield
     # Shutdown
     pass

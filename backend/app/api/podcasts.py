@@ -100,8 +100,8 @@ async def retry_podcast(run_id: int, db: AsyncSession = Depends(get_db), user: U
     run = await owned_podcast(db, run_id, user)
     if not run:
         raise HTTPException(status_code=404, detail='播客任务不存在。')
-    if run.status != 'failed':
-        raise HTTPException(status_code=409, detail='只有失败的播客任务可以续跑。')
+    if run.status not in ('failed', 'interrupted'):
+        raise HTTPException(status_code=409, detail='只有失败或中断的播客任务可以续跑。')
     try:
         async with creation_guard(f'podcast:{run.research_id}'):
             existing = (await db.execute(select(PodcastRun).where(

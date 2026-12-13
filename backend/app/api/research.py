@@ -79,6 +79,26 @@ async def create_research(
     }
 
 
+@router.post("/{research_id}/retry", response_model=dict)
+async def retry_research(research_id: int, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
+    """Requeue a failed/interrupted research task."""
+    research = await owned_research(db, research_id, user)
+    if research.status not in ('failed', 'interrupted'):
+        raise HTTPException(status_code=409, detail='只有失败或中断的研究任务可以续跑。')
+    research.status = 'queued'
+    research.error_message = None
+    await db.commit()
+    try:
+        research.job_id = enqueue_research(research.id)
+        await db.commit()
+    except RedisError:
+        research.status = 'failed'
+        research.error_message = '无法连接任务队列，请检查 Redis 服务。'
+        await db.commit()
+        raise HTTPException(status_code=503, detail=research.error_message)
+    return {"research_id": research.id, "job_id": research.job_id, "status": "queued"}
+
+
 @router.get("/{research_id}", response_model=ResearchResponse)
 async def get_research(research_id: int, db: AsyncSession = Depends(get_db), user: User = Depends(current_user)):
     """Get research status and results."""

@@ -168,13 +168,13 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
   const result = run?.result
   const lastDraft = result?.drafts?.[result.drafts.length - 1]
   const lastReview = result?.reviews?.[result.reviews.length - 1]
-  return <div className="bg-white shadow rounded-lg p-6 mb-6">
-    <h2 className="text-lg font-semibold text-gray-900">播客文稿</h2>
+  return <div className={format === 'douyin' ? 'bg-zinc-950 text-zinc-100 shadow-2xl rounded-2xl p-6 mb-6 border border-rose-900/50' : 'bg-white shadow rounded-lg p-6 mb-6'}>
+    <h2 className={format === 'douyin' ? 'text-2xl font-black tracking-tight bg-gradient-to-r from-rose-500 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent' : 'text-lg font-semibold text-gray-900'}>{format === 'douyin' ? '抖音爆款 · 人物传工厂' : '播客文稿'}</h2>
     <div className="flex gap-2 mt-3">
-      <button onClick={() => setFormat('podcast')} className={`px-4 py-2 rounded ${format === 'podcast' ? 'bg-blue-600 text-white' : 'border border-gray-300 text-gray-700'}`}>播客</button>
-      <button onClick={() => setFormat('douyin')} className={`px-4 py-2 rounded ${format === 'douyin' ? 'bg-rose-600 text-white' : 'border border-gray-300 text-gray-700'}`}>抖音爆款</button>
+      <button onClick={() => setFormat('podcast')} className={`px-4 py-2 rounded-full font-medium transition ${format === 'podcast' ? 'bg-blue-600 text-white' : 'border border-gray-300 text-gray-500'}`}>播客</button>
+      <button onClick={() => setFormat('douyin')} className={`px-4 py-2 rounded-full font-bold transition ${format === 'douyin' ? 'bg-gradient-to-r from-rose-600 to-fuchsia-600 text-white shadow-lg shadow-rose-900/50' : 'border border-rose-300 text-rose-600'}`}>抖音爆款</button>
     </div>
-    <p className="text-sm text-gray-500 mt-2">{format === 'douyin' ? '抖音爆款：2 分钟单人独白，命运反差高密度文案。主题请聚焦单个人物或事件，例如「罗辑人物传」「古筝行动」。' : '选择人数后，由策划、资料研究、撰稿和评审 Agent 生成文稿；未通过时最多修改两轮。评审后可单独配音。'}</p>
+    <p className={format === 'douyin' ? 'text-sm text-zinc-400 mt-2' : 'text-sm text-gray-500 mt-2'}>{format === 'douyin' ? '2 分钟讲完一个人的一生：命运反差、名场面锚点、弹幕金句，生成完附发布包，复制就能发。' : '选择人数后，由策划、资料研究、撰稿和评审 Agent 生成文稿；未通过时最多修改两轮。评审后可单独配音。'}</p>
     <div className="grid gap-3 md:grid-cols-2 mt-4">
       {format === 'podcast' && <label className="text-sm">播客人数（必选）<select value={speakerCount ?? ''} onChange={(e) => setSpeakerCount(e.target.value ? Number(e.target.value) : null)} className="mt-1 w-full rounded border px-3 py-2"><option value="">请选择人数</option><option value="1">单人讲述</option><option value="2">双人对谈</option><option value="3">三人圆桌</option><option value="4">四人圆桌</option></select></label>}
       <label className="text-sm">文稿语言<select value={language} onChange={(e) => setLanguage(e.target.value as 'zh' | 'en')} className="mt-1 w-full rounded border px-3 py-2"><option value="zh">中文</option><option value="en">English</option></select></label>

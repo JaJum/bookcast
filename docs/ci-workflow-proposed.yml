@@ -1,0 +1,46 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7
+        ports: ['6379:6379']
+    env:
+      LLM_API_KEY: test-key
+      TTS_API_KEY: test-key
+      TAVILY_API_KEY: test-key
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r backend/requirements.txt ruff
+      - run: ruff check backend/app backend/worker.py --select E9,F63,F7,F82
+      - run: cd backend && python ../scripts/generate_api_types.py && git diff --exit-code ../frontend/src/services/api-types.generated.ts
+      - run: cd backend && python -m pytest tests -q --cov=app --cov-report=term-missing --cov-fail-under=40
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - run: cd frontend && npm ci && npm run build
+  windows-worker:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -r backend/requirements.txt
+      - run: cd backend && python -m pytest tests/test_worker_failure.py -q
+        env:
+          LLM_API_KEY: test-key
+          TTS_API_KEY: test-key
+          TAVILY_API_KEY: test-key
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp backend/.env.example backend/.env && docker compose build api web

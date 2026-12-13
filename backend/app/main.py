@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import asyncio
+from datetime import datetime, timezone
 
 from sqlalchemy import text
 
@@ -102,7 +103,12 @@ async def deep_health():
         def check_queue():
             redis_conn.ping()
             workers = Worker.all(connection=redis_conn)
-            active = {queue.name for worker in workers if redis_conn.ttl(worker.key) > 0
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            def alive(worker):
+                # TTL outlives a dead worker by minutes; heartbeat age is the truth.
+                heartbeat = getattr(worker, 'last_heartbeat', None)
+                return heartbeat is not None and (now - heartbeat).total_seconds() <= 120
+            active = {queue.name for worker in workers if alive(worker)
                       for queue in worker.queues}
             return sorted(set(('research', 'podcast', 'audio')) - active)
         missing = await asyncio.wait_for(asyncio.to_thread(check_queue), timeout=3)

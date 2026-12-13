@@ -168,7 +168,7 @@ export default function PodcastPanel({ researchId, userId }: { researchId: numbe
   const result = run?.result
   const lastDraft = result?.drafts?.[result.drafts.length - 1]
   const lastReview = result?.reviews?.[result.reviews.length - 1]
-  return <div className={format === 'douyin' ? 'bg-zinc-950 text-zinc-100 shadow-2xl rounded-2xl p-6 mb-6 border border-rose-900/50' : 'bg-white shadow rounded-lg p-6 mb-6'}>
+  return <div className={format === 'douyin' ? 'bg-zinc-950 text-zinc-100 shadow-2xl rounded-2xl p-6 mb-6 border border-rose-900/50 [&_input]:bg-zinc-900 [&_input]:text-zinc-100 [&_input]:border-zinc-700 [&_select]:bg-zinc-900 [&_select]:text-zinc-100 [&_select]:border-zinc-700 [&_textarea]:bg-zinc-900 [&_textarea]:text-zinc-100 [&_textarea]:border-zinc-700 [&_.bg-rose-50]:bg-zinc-900 [&_.bg-amber-50]:bg-zinc-900 [&_.text-gray-600]:text-zinc-400 [&_.text-gray-500]:text-zinc-400' : 'bg-white shadow rounded-lg p-6 mb-6'}>
     <h2 className={format === 'douyin' ? 'text-2xl font-black tracking-tight bg-gradient-to-r from-rose-500 via-fuchsia-400 to-cyan-300 bg-clip-text text-transparent' : 'text-lg font-semibold text-gray-900'}>{format === 'douyin' ? '抖音爆款 · 人物传工厂' : '播客文稿'}</h2>
     <div className="flex gap-2 mt-3">
       <button onClick={() => setFormat('podcast')} className={`px-4 py-2 rounded-full font-medium transition ${format === 'podcast' ? 'bg-blue-600 text-white' : 'border border-gray-300 text-gray-500'}`}>播客</button>

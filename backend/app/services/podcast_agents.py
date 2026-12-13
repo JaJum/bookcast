@@ -148,14 +148,14 @@ def normalize_citations(script):
     return re.sub(pattern, lambda match: ''.join(f'[{number}]' for number in re.findall(r'\d+', match.group(1))), script, flags=re.I)
 
 
-async def _json_completion(client, prompt, payload, max_tokens=1800):
+async def _json_completion(client, prompt, payload, max_tokens=1800, thinking='low'):
     budget = max_tokens
     for _ in range(3):
         try:
             response = await asyncio.wait_for(client.chat_completion([
                 {"role": "system", "content": prompt},
                 {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-            ], temperature=0.2, max_tokens=budget), timeout=120)
+            ], temperature=0.2, max_tokens=budget, thinking=thinking, json_mode=True), timeout=120)
             data = parse_model_json(response)
             if isinstance(data, dict):
                 return data

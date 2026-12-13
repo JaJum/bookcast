@@ -52,6 +52,8 @@ class LLMClient:
         messages: List[Dict[str, str]],
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
+        thinking: str = 'off',
+        json_mode: bool = False,
     ) -> str:
         """
         Send chat completion request.
@@ -67,13 +69,28 @@ class LLMClient:
         # 推理模型的思考过程也消耗 max_tokens：预算太小时正文为空。
         # 在客户端层统一兜底——空正文时放大预算重试，所有调用方受益。
         budget = max_tokens if max_tokens is not None else self.max_tokens
+        # DeepSeek Flash（百炼）专项适配：默认开思考且强度 high，思维链按输出计费
+        # 并占用 max_tokens。按环节分档：写稿/筛选关思考保速度与创造力，
+        # 策划/评审开 low 思考保判断质量。thinking_budget 对该模型无效，不传。
+        extra = dict(self._extra_body or {})
+        if thinking == 'off':
+            extra['enable_thinking'] = False
+        elif thinking in ('low', 'high', 'max'):
+            extra['enable_thinking'] = True
+            extra['reasoning_effort'] = thinking
+            budget = max(budget, 4000)  # 给思维链留预算，防正文为空
+        kwargs = {}
+        if json_mode:
+            # 该模型支持 JSON Object 结构化输出（不支持 JSON Schema）
+            kwargs['response_format'] = {'type': 'json_object'}
         for attempt in range(3):
             response = await asyncio.wait_for(self.client.chat.completions.create(
                 model=self.model,
                 messages=messages,
                 temperature=temperature if temperature is not None else self.temperature,
                 max_tokens=budget,
-                extra_body=self._extra_body,
+                extra_body=extra or None,
+                **kwargs,
             ), timeout=190)
             content = response.choices[0].message.content if response.choices else None
             if isinstance(content, str) and content.strip():

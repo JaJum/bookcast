@@ -28,11 +28,8 @@ from app.models.research import Research
 from app.models.theme_search import ThemeSearch
 from app.models.podcast_run import PodcastRun
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
+from app.core.logging_config import setup_logging
+setup_logging()
 
 logger = logging.getLogger(__name__)
 

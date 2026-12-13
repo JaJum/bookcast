@@ -188,7 +188,7 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                      f'"{state["book"]["title"]}" {state["book"].get("author") or ""} {state["theme"]} book review')
             await add_search_results(query)
         except Exception as error:
-            logger.warning('Podcast research search unavailable: %s', type(error).__name__)
+            logger.warning('event=research_search_failed book=%s theme=%s error=%s', state.get('book'), state.get('theme'), type(error).__name__, exc_info=True)
             state.setdefault('warnings', []).append('补充搜索失败，使用已有研究资料。')
         selected, evidence, warnings = await curate_review_sources(client, state['book'], sources)
         if not selected:
@@ -214,7 +214,7 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                     await add_search_results(query, fetch_pages=True)
                     added += len(sources) - before
                 except Exception as error:
-                    logger.warning('Podcast gap search unavailable: %s', type(error).__name__)
+                    logger.warning('event=gap_search_failed book=%s error=%s', state.get('book'), type(error).__name__, exc_info=True)
             if added:
                 try:
                     refreshed, refreshed_evidence, refreshed_warnings = await curate_review_sources(client, state['book'], sources)
@@ -222,7 +222,7 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                         selected, evidence = refreshed, refreshed_evidence
                     warnings.extend(refreshed_warnings)
                 except Exception as error:
-                    logger.warning('Podcast gap evidence screening unavailable: %s', type(error).__name__)
+                    logger.warning('event=gap_screening_failed book=%s error=%s', state.get('book'), type(error).__name__, exc_info=True)
                     warnings.append('补充资料未能完成筛选，请人工核对。')
         state['sources'] = selected
         state['evidence'] = evidence
@@ -433,7 +433,7 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                     approved = True
             summary = str(review.get('summary', ''))[:2000]
         except Exception as error:
-            logger.warning('Podcast critic failed: %s', type(error).__name__)
+            logger.warning('event=critic_failed book=%s iteration=%s error=%s', state.get('book'), iteration, type(error).__name__, exc_info=True)
             approved, issues, summary, scores = False, ['评审未能完成，请人工核查。'], '评审未完成', {}
         issues = list(dict.fromkeys(mechanical + issues))
         feedback = {'iteration': iteration, 'approved': approved, 'issues': issues,
@@ -462,7 +462,7 @@ async def run_podcast_flow(request, *, client=None, search=None, on_step=None, c
                     {'book': state['book'], 'theme': state.get('theme'),
                      'script': state['drafts'][-1]['content']}, max_tokens=1200)
             except Exception as error:
-                logger.warning('Publish pack failed: %s', type(error).__name__)
+                logger.warning('event=publish_pack_failed book=%s error=%s', state.get('book'), type(error).__name__, exc_info=True)
         await save_checkpoint('complete', state)
         return state
 

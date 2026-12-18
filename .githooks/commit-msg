@@ -1,0 +1,13 @@
+#!/bin/sh
+# 校验提交标题：类型(范围): 结果
+title=$(head -n 1 "$1")
+case "$title" in
+  Merge\ *|Revert\ *) exit 0 ;;
+esac
+if printf '%s' "$title" | grep -Eq '^(feat|fix|docs|test|refactor|chore|ci)\((backend|frontend|docs|ci|multi)\): .+'; then
+  exit 0
+fi
+echo "提交标题格式应为: 类型(范围): 具体结果" >&2
+echo "类型: feat fix docs test refactor chore ci；范围: backend frontend docs ci multi" >&2
+echo "示例: feat(backend): 分镜提示词按句生成" >&2
+exit 1

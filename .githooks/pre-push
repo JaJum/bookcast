@@ -1,0 +1,12 @@
+#!/bin/sh
+# 校验分支名并拦截直推 main（紧急情况 git push --no-verify，事后补日志）
+branch=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
+if [ "$branch" = "main" ]; then
+  echo "不要直推 main：从 main 建任务分支走 PR（见 CONTRIBUTING.md）" >&2
+  exit 1
+fi
+if printf '%s' "$branch" | grep -Eq '^(feat|fix|docs|test|refactor|chore|ci)/(backend|frontend|docs|ci|multi)-[a-z0-9]+(-[a-z0-9]+)*$'; then
+  exit 0
+fi
+echo "分支名格式应为: 类型/范围-英文短名，如 feat/backend-storyboard" >&2
+exit 1
